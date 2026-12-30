@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #f7f8fa;
+  --surface: #ffffff;
+  --sidebar: #f1f3f6;
+  --ink: #0a101d;
+  --muted: #526074;
+  --line: #dfe4ec;
+  --line-strong: #c4cdd9;
+  --cobalt: #1d4ed8;
+  --cobalt-hover: #1e40af;
+  --match: #047857;
+  --match-soft: #ecfdf5;
+  --diverge: #b91c1c;
+  --diverge-soft: #fef2f2;
+  --quirk: #b45309;
+  --quirk-soft: #fffbeb;
+  --obsidian: #090e18;
+  --obsidian-elevated: #0f1626;
+  --obsidian-line: #1e293b;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  input[type="checkbox"]:not(:disabled),
+  label {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display), Georgia, serif;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ultra-subtle architectural dot-grid paper ground (used sparingly on landing hero) */
+.bg-editorial-grid {
+  background-image: radial-gradient(rgba(10, 16, 29, 0.085) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Sleek thin custom scrollbars for Studio independent scroll panes */
+.studio-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.studio-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+  border-radius: 999px;
+}
+
+.studio-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--muted);
+}
+
+/* Exact press scale: 0.96 over 150ms ease-out, excluded when disabled */
+.btn-press {
+  transition-property: transform, background-color, border-color, color, opacity;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.btn-press:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+/* Crisp underline draw for editorial navigation links */
+.editorial-link {
+  position: relative;
+  transition-property: color;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.editorial-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition-property: transform;
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
+}
+
+.editorial-link:hover::after,
+.editorial-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Linear continuous animations for active loading & scanning states (better-motion) */
+@keyframes timeline-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+@keyframes pin-sonar {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+
+@keyframes pin-pop {
+  from {
+    transform: scale(0.45);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes row-enter {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes shimmer-line {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.animate-timeline-scan {
+  animation: timeline-scan 1.6s linear infinite;
+}
+
+.animate-pin-sonar {
+  animation: pin-sonar 1.4s ease-out infinite;
+}
+
+.animate-pin-pop {
+  animation: pin-pop 260ms ease-out backwards;
+}
+
+.animate-row-enter {
+  animation: row-enter 260ms ease-out backwards;
+}
+
+.skeleton-line {
+  background: linear-gradient(90deg, #e7ebf0 25%, #f3f5f8 50%, #e7ebf0 75%);
+  background-size: 200% 100%;
+  animation: shimmer-line 1.5s linear infinite;
+}
+
+/* Respect reduced motion globally */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
