@@ -15,9 +15,9 @@ const VERIFIED_APIS = [
     category: "MARKETS",
     domain: "Indian NSE blue chips",
     provider: "Twelve Data",
-    route: "twelve-data:get:/price",
+    route: "twelve-data:get:/quote + /eod",
     auth: "instant",
-    note: "Live NSE quotes (HDFCBANK, ICICIBANK, SBIN, TCS, RELIANCE)",
+    note: "Chained full OHLC + previous close + date-pinned historical NSE EOD",
   },
   {
     category: "MARKETS",
@@ -85,19 +85,19 @@ const VERIFIED_APIS = [
   },
   {
     category: "RESEARCH",
-    domain: "Academic & encyclopedia",
-    provider: "OpenAlex / Wikipedia",
-    route: "openalex:get:/works · wikipedia:get:/page/summary/{title}",
+    domain: "Academic, encyclopedia & tech",
+    provider: "OpenAlex / Wikipedia / Hacker News",
+    route: "openalex:get:/works · wikipedia:get:/page/summary/{title} · hackernews",
     auth: "public",
-    note: "Total peer-reviewed works count plus statutory & institutional facts",
+    note: "Scholarly works count, statutory facts, plus chained topstories -> items",
   },
   {
     category: "MACRO / GEO",
     domain: "FX & global weather",
     provider: "Frankfurter / Open-Meteo",
-    route: "frankfurter:get:/rate/{base}/{quote} · open-meteo:get:/v1/forecast",
+    route: "frankfurter:get:/rate/{base}/{quote} · open-meteo geocoding -> forecast",
     auth: "public",
-    note: "ECB FX rates (2 live auto_diff quirks) plus live geocoded weather",
+    note: "ECB FX rates (2 live auto_diff quirks) plus chained geocoding -> weather",
   },
 ] as const;
 
@@ -105,7 +105,7 @@ const METRICS_STRIP = [
   { value: "16", label: "Live Produck providers" },
   { value: "2", label: "MCP tools (search + execute)" },
   { value: "5 / 5", label: "Slide 6/6 API rows covered" },
-  { value: "10", label: "Categorized live tapes" },
+  { value: "13", label: "Categorized live tapes" },
   { value: "0", label: "Custom provider keys needed" },
 ] as const;
 
@@ -426,6 +426,67 @@ export default function LandingPage() {
                       </code>{" "}
                       inspection, and Code Mode multi-route chaining.
                     </p>
+                  </div>
+
+                  {/* Clean Architectural Pipeline Blueprint (zero box-spam, hairline schematic) */}
+                  <div
+                    aria-label="VeritasCut system architecture blueprint"
+                    className="mt-12 border border-[var(--line-strong)] bg-[var(--paper)] p-5 sm:p-7"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-3 font-mono-code text-[11px] text-[var(--muted)]">
+                      <span className="font-semibold text-[var(--ink)]">
+                        END-TO-END RUNTIME ARCHITECTURE
+                      </span>
+                      <span>Streamable HTTP MCP · 2 Tools · 4 Code Mode Chains · 0.0s Replay</span>
+                    </div>
+
+                    <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
+                      <div className="border-l-2 border-[var(--ink)] pl-3.5 lg:col-span-3">
+                        <div className="font-mono-code text-[10px] font-semibold text-[var(--muted)]">
+                          01 · INPUT &amp; EXTRACTION
+                        </div>
+                        <div className="mt-1 text-sm font-semibold text-[var(--ink)]">
+                          YouTube URL / Transcript
+                        </div>
+                        <p className="mt-1 font-mono-code text-[11px] leading-relaxed text-[var(--muted)]">
+                          Supadata MCP + Groq JSON (EN/HI/Hinglish) -&gt; 3–6 verifiable claims
+                        </p>
+                      </div>
+
+                      <div className="hidden text-center font-mono-code text-xs text-[var(--cobalt)] lg:col-span-1 lg:block">
+                        --&gt;
+                      </div>
+
+                      <div className="border-l-2 border-[var(--cobalt)] pl-3.5 lg:col-span-4">
+                        <div className="font-mono-code text-[10px] font-semibold text-[var(--cobalt)]">
+                          02 · PRODUCK HOSTED MCP ROUTER
+                        </div>
+                        <div className="mt-1 text-sm font-semibold text-[var(--ink)]">
+                          search(&#123; code &#125;) -&gt; execute(&#123; code &#125;)
+                        </div>
+                        <p className="mt-1 font-mono-code text-[11px] leading-relaxed text-[var(--muted)]">
+                          Hybrid discovery + live learned_quirks + 4 Code Mode chains + 400/502/402
+                          self-healing retry loop
+                        </p>
+                      </div>
+
+                      <div className="hidden text-center font-mono-code text-xs text-[var(--match)] lg:col-span-1 lg:block">
+                        --&gt;
+                      </div>
+
+                      <div className="border-l-2 border-[var(--match)] pl-3.5 lg:col-span-3">
+                        <div className="font-mono-code text-[10px] font-semibold text-[var(--match)]">
+                          03 · 16 PRIMARY APIS &amp; PROOF
+                        </div>
+                        <div className="mt-1 text-sm font-semibold text-[var(--ink)]">
+                          Receipts + Trace + Replay
+                        </div>
+                        <p className="mt-1 font-mono-code text-[11px] leading-relaxed text-[var(--muted)]">
+                          All 5 Slide 6/6 rows -&gt; SSE timeline pins, raw JSON receipts, 0-credit
+                          Replay &amp; Export JSON
+                        </p>
+                      </div>
+                    </div>
                   </div>
 
                   {/* Animated hairline signal rail */}
