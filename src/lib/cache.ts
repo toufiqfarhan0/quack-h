@@ -13,14 +13,25 @@ interface CacheEntry<T> {
 
 type CacheStore = Record<string, CacheEntry<unknown>>;
 
+// In-memory mirror prevents concurrent Promise.all setCached() calls from
+// overwriting each other's newly written keys before disk rename completes.
+let memoryStore: CacheStore | null = null;
+let writeSeq = 0;
+
 function readStore(): CacheStore {
+  if (memoryStore) return memoryStore;
   try {
-    if (!existsSync(CACHE_FILE)) return {};
+    if (!existsSync(CACHE_FILE)) {
+      memoryStore = {};
+      return memoryStore;
+    }
     const raw = readFileSync(CACHE_FILE, "utf8");
     const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" ? (parsed as CacheStore) : {};
+    memoryStore = parsed && typeof parsed === "object" ? (parsed as CacheStore) : {};
+    return memoryStore;
   } catch {
-    return {};
+    memoryStore = {};
+    return memoryStore;
   }
 }
 
@@ -32,11 +43,13 @@ function writeStoreAtomic(store: CacheStore): void {
       keys.length > MAX_CACHE_ENTRIES
         ? Object.fromEntries(keys.slice(-MAX_CACHE_ENTRIES).map((k) => [k, store[k]]))
         : store;
-    const tmpFile = `${CACHE_FILE}.${process.pid}.${Date.now()}.tmp`;
+    memoryStore = trimmedStore;
+    writeSeq += 1;
+    const tmpFile = `${CACHE_FILE}.${process.pid}.${Date.now()}.${writeSeq}.tmp`;
     writeFileSync(tmpFile, JSON.stringify(trimmedStore), "utf8");
     renameSync(tmpFile, CACHE_FILE);
   } catch {
-    // Non-fatal in read-only/serverless environments
+    // Non-fatal in read-only/serverless environments; memoryStore remains consistent
   }
 }
 
@@ -48,10 +61,14 @@ export function cacheKey(namespace: string, payload: unknown): string {
   return `${namespace}:${hash}`;
 }
 
-export function getCached<T>(key: string): T | null {
+export function getCached<T>(key: string, maxAgeMs?: number): T | null {
   const store = readStore();
   const entry = store[key];
   if (!entry) return null;
+  if (maxAgeMs !== undefined) {
+    const age = Date.now() - Date.parse(entry.savedAt);
+    if (Number.isNaN(age) || age > maxAgeMs) return null;
+  }
   return entry.value as T;
 }
 
