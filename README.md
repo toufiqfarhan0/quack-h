@@ -24,7 +24,8 @@ Landing page: `/` · Live Studio: `/studio` · API Health: `/api/health`. Clone 
   - [Complete 16-provider live API matrix](#complete-16-provider-live-api-matrix)
   - [Honesty: limitations and caveats](#honesty-limitations-and-caveats)
 - [How it works](#how-it-works)
-  - [Find, Call, Learn architecture](#find-call-learn-architecture)
+  - [End-to-end system architecture](#end-to-end-system-architecture)
+  - [Find, Call, Learn runtime sequence](#find-call-learn-runtime-sequence)
   - [Streaming SSE lifecycle](#streaming-sse-lifecycle)
   - [Security, rate limits, and credit discipline](#security-rate-limits-and-credit-discipline)
 - [Studio UI](#studio-ui)
@@ -80,7 +81,7 @@ Produck is not a sidecar IDE plugin used only while coding. Produck **is** the l
 | **Slide 3/6** | **Find. Call. Learn.** (`search`, `execute`, `4xx -> fix -> retry`) | Hybrid `produck.search()` + `services` filtering + live `learned_quirks` display + multi-route Code Mode chaining + live `400`/`502 -> fix -> retry` diffs | [`src/lib/verifier.ts`](src/lib/verifier.ts), [`src/components/TraceDrawer.tsx`](src/components/TraceDrawer.tsx) |
 | **Slide 4/6** | Open innovation beyond the 3 static examples | Dynamic cross-domain video forensics combining markets, Indian NSE, US banks, GitHub, Firecrawl live scraping, CVEs, and GLEIF | [`src/lib/samples.ts`](src/lib/samples.ts) |
 | **Slide 5/6** | Connect `https://agentic.tryproduck.com/mcp` with `PRODUCK_API_KEY` | Full MCP `initialize` -> `notifications/initialized` -> `tools/call` session management with `mcp-session-id` | [`src/lib/produck-mcp.ts`](src/lib/produck-mcp.ts) |
-| **Slide 6/6** | **Real multi-API execution · Creative dynamic discovery · Live working demo** | 10 categorized live tapes covering all 5 Slide 6/6 rows (`SEARCH`, `RESEARCH`, `COMPANY`, `MARKETS`, `DEV`), 0 console errors, automatic `402` zero-credit failover | [`src/components/StudioWorkspace.tsx`](src/components/StudioWorkspace.tsx) |
+| **Slide 6/6** | **Real multi-API execution · Creative dynamic discovery · Live working demo** | 13 categorized live tapes (including 2 real Hindi NSE YouTube videos) covering all 5 Slide 6/6 rows (`SEARCH`, `RESEARCH`, `COMPANY`, `MARKETS`, `DEV`), 4 Code Mode chains, 0 console errors | [`src/components/StudioWorkspace.tsx`](src/components/StudioWorkspace.tsx) |
 
 ## Built with
 
@@ -125,10 +126,10 @@ Every single route in VeritasCut was empirically tested live against `https://ag
 
 ### Judge the router in 90 seconds
 
-1. Open `/studio` (starts clean with an empty Audit Composer — nothing pre-loaded — and **10 categorized live tapes** across 3 groups in the left sidebar):
+1. Open `/studio` (starts clean with an empty Audit Composer — nothing pre-loaded — and **13 categorized live tapes** across 3 groups in the left sidebar):
    - **Markets & Banking (4):** `Indian Banks & Nifty NSE Tape`, `US Banks & Wall Street Tape`, `AI Chips & Crypto Hot Picks`, `Finfluencer Tape: US, NSE & DeFi`
-   - **Tech, OSS & Quirk Loop (3):** `Trending AI & OSS Hype Check` (Ollama, vLLM, MCP, Firecrawl, OpenAlex), `Tech, GitHub & Live Docs Tape`, `Quirk-Loop Stress Test`
-   - **Live YouTube (3):** `3Blue1Brown: Neural Networks`, `3Blue1Brown: LLMs Explained`, `Fireship: React in 100 Seconds`
+   - **Tech, OSS & Quirk Loop (4):** `Trending AI & OSS Hype Check` (Ollama, vLLM, MCP, Firecrawl, OpenAlex), `Tech, GitHub & Live Docs Tape`, `6-API Global & Quirk Loop Tape` (Infosys NSE, GOOGL, Dogecoin, VS Code, nextjs.org, Bengaluru quirk), `Quirk-Loop Stress Test`
+   - **Live YouTube (5):** `Indian IT: TCS, Wipro & Tata Tech` (live Hindi NSE — catches Tata Tech ₹740 vs ₹657.90!), `Zee Business: RIL, HDFC & Biocon` (live Hindi NSE with date-pinned EOD!), `3Blue1Brown: Neural Networks`, `3Blue1Brown: LLMs Explained`, `Fireship: React in 100 Seconds`
 2. Click any sidebar sample (or paste your own YouTube URL / transcript), click **Run audit**, and open the **Produck Find · Call · Learn trace** tab to inspect live hybrid rankings, `Produck network learned_quirks`, Code Mode JS snippets, and `4xx/5xx/402 -> fix -> retry` diffs.
 3. Click **Replay** to re-run from local `.cache/` in ~2 seconds (`Mode: replay`, `MCP calls: 0`, 0 credits) or click **Export JSON** to download the full forensic dossier.
 
@@ -169,7 +170,7 @@ All 16 providers below work live on a free Produck account with **0 custom third
 | **RESEARCH** | `hackernews` | `hackernews:get:/topstories.json` + `/item/{id}.json` | `public` |
 | **COMPANY** | `gleif` | `gleif:get:/lei-records` | `public` |
 | **MARKETS** | `finnhub` | `finnhub:get:/quote` + `finnhub:get:/stock/profile2` *(chained)* | `instant` |
-| **MARKETS** | `twelve-data` | `twelve-data:get:/price` *(Indian NSE + US)* | `instant` |
+| **MARKETS** | `twelve-data` | `twelve-data:get:/quote` + `twelve-data:get:/eod` *(chained OHLC + date-pinned EOD)* | `instant` |
 | **MARKETS** | `coingecko` | `coingecko:get:/simple/price` *(USD + INR)* | `public` |
 | **MARKETS** | `defillama` | `defillama:get:/protocol/{protocol}` | `public` |
 | **DEV** | `github` | `github:get:/repos/{owner}/{repo}` | `public` |
@@ -181,24 +182,108 @@ All 16 providers below work live on a free Produck account with **0 custom third
 ### Honesty: limitations and caveats
 
 - **No free LLM route inside Produck MCP:** All 437 OpenAI routes and 208 OpenRouter chat routes return `401 unauthenticated_access` unless you connect your own key in Produck Connections. VeritasCut therefore uses Groq (`GROQ_API_KEY`) strictly for claim extraction and receipt judging while routing all 16 external verification providers through Produck MCP.
-- **Spot vs. historical stock/crypto prices:** Without user-connected keys, `finnhub:/stock/candle`, `twelve-data:/time_series`, and `coingecko:/coins/{id}/history` return `401 connect_required`. Out of the box, equity and crypto claims compare against **live spot quotes**, while `defillama`, `frankfurter`, `exa`, and `firecrawl` supply historical TVL, FX, SEC filings, and live page text.
-- **Domain gating on semantic search:** Live testing showed Produck's raw semantic search sometimes ranks `coingecko` ahead of equity providers for `"stock price"` queries. `findCode` filters incompatible crypto providers out of equity domains inside `search({ code })` while preserving hybrid ranking everywhere else.
+- **Spot vs. historical stock/crypto prices:** Without user-connected keys, `finnhub:/stock/candle`, `twelve-data:/time_series`, and `coingecko:/coins/{id}/history` return `401 connect_required`. However, **`twelve-data:get:/eod` (`instant`) works live** for date-pinned historical closing prices on NSE & US equities (chained with `twelve-data:get:/quote` for full OHLC, previous close, and 52-week range), while `coingecko` verifies live spot crypto prices.
+- **Domain-compatible gating on semantic search:** Live testing showed raw semantic search sometimes ranks `coingecko` ahead of equity providers for `"stock price"` queries, or utility routes like `vercel:get:/v1/registrar/tlds/supported` and `companyenrich:get:/v2/industries` on general software claims. Inside `search({ code })`, `findCode` restricts each claim domain to its compatible provider group (e.g., `[finnhub, twelve-data]` for US stocks, `[exa, tavily, wikipedia, openalex, hackernews]` for web facts, `[gleif, wikipedia]` for entities) while preserving live Produck hybrid ranking within each compatible group.
+- **Direct YouTube caption failover transparency:** If Supadata's shared pool returns transient 5xx or empty captions after both MCP and REST retries, VeritasCut can recover public `srv3` timedtext directly from YouTube — explicitly labeled `FAILOVER · direct` (`mcpTool: "fallback"`) in the trace drawer and **excluded** from Produck MCP quirk recovery counts.
 
 ## How it works
 
-### Find, Call, Learn architecture
+### End-to-end system architecture
 
 ```mermaid
-flowchart LR
-    U["YouTube URL or Transcript"] --> T["Supadata MCP Transcript + 3-Layer Recovery"]
-    T --> G1["Groq: Extract 3-6 Atomic Claims (EN/HI/Hinglish)"]
-    G1 --> F["Step 1 · FIND: Produck MCP search({ code }) + services + getRoute()"]
-    F --> C["Step 2 · CALL: Produck MCP execute({ code }) (with Code Mode chaining)"]
-    C --> Q{"HTTP 2xx?"}
-    Q -- yes --> J["Groq: Audit Claims vs Primary JSON"]
-    Q -- "4xx / 5xx" --> L["Step 3 · LEARN: Diff Error -> Safe Repair -> Same-Session Retry"]
-    L --> C
-    J --> UI["Broadcast Split Desk + Timeline Pins + Trace Drawer + Export JSON"]
+flowchart TB
+    subgraph Client["Client Layer (Next.js 15 App Router)"]
+        LP["Landing Page / (Editorial Proof & Live API Ledger)"]
+        ST["Studio /studio (Audit Composer, 13 Categorized Tapes)"]
+        VT["VideoTimeline (YouTube IFrame + Animated Scrubber)"]
+        RL["ReceiptList (Matches / Diverges / Raw JSON / Export)"]
+        TD["TraceDrawer (Find, Call, Learn + learned_quirks Diffs)"]
+    end
+
+    subgraph Server["Orchestration & Guardrails (Node.js Runtime)"]
+        API["POST /api/analyze (Zod + IP Rate Limit + 4s SSE Heartbeat)"]
+        CACHE["Atomic Local Replay Cache (.cache/veritascut-cache.json)"]
+        GROQ["Groq JSON Engine (gpt-oss-120b / qwen3.8-27b / gpt-oss-20b)"]
+        SEC["Security Guards (route_id Pin + Secret/URL Redaction)"]
+    end
+
+    subgraph Produck["Produck Hosted MCP Router (agentic.tryproduck.com/mcp)"]
+        FIND["Tool 1: search({ code }) - Hybrid Discovery + services + getRoute()"]
+        EXEC["Tool 2: execute({ code }) - Auth Proxy + 4 Code Mode Chains"]
+        REST["REST Failover (/api/v1/call, 25s Timeout)"]
+        QUIRK["Quirk Loop: 400 / 502 / 402 -> Safe Repair -> Same-Session Retry"]
+    end
+
+    subgraph APIs["16 Live Primary APIs (All 5 Slide 6/6 Categories · 0 Extra Keys)"]
+        MKT["MARKETS: Finnhub (chained) · Twelve Data NSE (quote+eod) · CoinGecko · DefiLlama · Frankfurter"]
+        DEV["DEV: GitHub REST · OSV (6 auto_diff quirks)"]
+        CMP["COMPANY: GLEIF LEI Registry"]
+        SRC["SEARCH: Exa · Tavily · Firecrawl Live Scrape"]
+        RES["RESEARCH & MEDIA: OpenAlex · Wikipedia · Hacker News (chained) · Open-Meteo (chained) · Supadata"]
+    end
+
+    ST -->|"POST JSON (YouTube URL or Transcript)"| API
+    API -->|"0-Credit Replay Hit"| CACHE
+    API -->|"1. Transcript & Claim Extraction"| GROQ
+    GROQ -->|"3-6 Concrete Claims"| FIND
+    FIND -->|"Ranked Route + Schema + learned_quirks"| EXEC
+    EXEC --> MKT & DEV & CMP & SRC & RES
+    EXEC -->|"4xx / 5xx / 402"| SEC
+    SEC --> QUIRK
+    QUIRK -->|"Repaired Payload"| EXEC
+    QUIRK -->|"15s Sandbox Timeout"| REST
+    MKT & DEV & CMP & SRC & RES -->|"Primary JSON Receipts"| GROQ
+    GROQ -->|"Neutral Evidence Verdicts"| CACHE
+    API -->|"Live SSE Stream"| VT & RL & TD
+    LP -->|"1-Click Preset Launch"| ST
+```
+
+### Find, Call, Learn runtime sequence
+
+```mermaid
+sequenceDiagram
+    actor User as Judge / User
+    participant Studio as Studio UI (/studio)
+    participant API as POST /api/analyze (SSE)
+    participant Groq as Groq JSON LLM
+    participant MCP as Produck Hosted MCP
+    participant Ext as 16 Primary APIs
+
+    User->>Studio: Paste YouTube URL or pick categorized tape
+    Studio->>API: POST /api/analyze (mode: live or replay)
+    opt YouTube URL Input
+        API->>MCP: search() + execute() supadata:get:/transcript
+        MCP->>Ext: Fetch timestamped captions (502 -> mode=native repair)
+        Ext-->>API: Timestamped segments (REST 25s / direct fallback if 5xx)
+    end
+    API->>Groq: Extract 3-6 verifiable claims (EN / HI / Hinglish)
+    Groq-->>API: Chronological claims (hypotheticals excluded)
+    API-->>Studio: SSE event: claims (pins appear on scrubber)
+
+    loop Per Claim (Concurrency = 2)
+        API->>MCP: Step 1 FIND - search({ code }) + getRoute()
+        MCP-->>API: Ranked route, schema, and live learned_quirks
+        API-->>Studio: SSE event: trace (FIND)
+
+        API->>MCP: Step 2 CALL - execute({ code }) (single or chained)
+        MCP->>Ext: Proxied request (instant or public auth)
+        alt HTTP 200 OK
+            Ext-->>API: Primary JSON receipt
+        else HTTP 400 / 502 / 402 Quirk
+            Ext-->>API: Error payload (e.g. preflight_failed / out_of_credits)
+            API->>API: Step 3 LEARN - Sanitized repair / zero-credit public failover
+            API-->>Studio: SSE event: trace (QUIRK DIFF)
+            API->>MCP: Same-session retry execute({ code })
+            MCP->>Ext: Repaired request
+            Ext-->>API: HTTP 200 Primary JSON receipt
+        end
+        API-->>Studio: SSE event: trace (CALL / RETRY)
+    end
+
+    API->>Groq: Audit all claims strictly against primary JSON (cached on Replay)
+    Groq-->>API: Matches data / Diverges / Unverifiable + raw receipts
+    API-->>Studio: SSE events: receipt + summary + done
+    User->>Studio: Scrub pins, inspect JSON, Replay (0.0s / 0 credits), Export JSON
 ```
 
 ### Streaming SSE lifecycle
@@ -255,7 +340,7 @@ src/
     verifier.ts                # 16-provider Find-Call-Learn engine, 3-layer Supadata recovery, quirk repair
     youtube.ts                 # YouTube ID parser, timestamp utils, token-safe compaction
     cache.ts                   # Atomic local disk replay cache (.cache/veritascut-cache.json)
-    samples.ts                 # 10 categorized live multi-service tapes (3 categories)
+    samples.ts                 # 13 categorized live multi-service tapes (3 categories)
     types.ts                   # Shared strict TypeScript contracts
     __tests__/verifier.test.ts # 12 Vitest unit tests
 ```
