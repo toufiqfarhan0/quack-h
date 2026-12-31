@@ -9,7 +9,10 @@ interface TraceDrawerProps {
   readonly isRunning: boolean;
 }
 
-function phaseStyle(phase: ProduckTraceEvent["phase"]) {
+function phaseStyle(phase: ProduckTraceEvent["phase"], mcpTool: ProduckTraceEvent["mcpTool"]) {
+  if (mcpTool === "fallback") {
+    return { tag: "FAILOVER · direct", color: "text-[var(--quirk)]", dot: "bg-[var(--quirk)]" };
+  }
   switch (phase) {
     case "find":
       return { tag: "FIND · search()", color: "text-[var(--cobalt)]", dot: "bg-[var(--cobalt)]" };
@@ -47,7 +50,7 @@ export function TraceDrawer({ traces, isRunning }: TraceDrawerProps) {
     <div className="px-6 py-6 sm:px-8">
       <div className="relative border-l border-[var(--line-strong)] pl-6">
         {traces.map((tr) => {
-          const style = phaseStyle(tr.phase);
+          const style = phaseStyle(tr.phase, tr.mcpTool);
           const isOpen = Boolean(openCode[tr.id]);
           const isErrorStatus = typeof tr.status === "number" && tr.status >= 400;
 

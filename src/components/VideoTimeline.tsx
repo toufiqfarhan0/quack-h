@@ -38,11 +38,11 @@ export function VideoTimeline({
           func: "seekTo",
           args: [seekRequest.sec, true],
         }),
-        "*"
+        "https://www.youtube.com"
       );
       iframeRef.current.contentWindow.postMessage(
         JSON.stringify({ event: "command", func: "playVideo", args: [] }),
-        "*"
+        "https://www.youtube.com"
       );
     } catch {
       // Ignore cross-origin frame message errors if player is still booting

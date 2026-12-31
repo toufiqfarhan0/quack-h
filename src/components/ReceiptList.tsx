@@ -160,7 +160,7 @@ export function ReceiptList({
                 <div className="sm:col-span-4">
                   <div className="text-[11px] text-[var(--muted)]">Primary API returned</div>
                   <div className="mt-0.5 font-mono-code text-base font-semibold tracking-[-0.02em] text-[var(--ink)]">
-                    {receipt.primaryValue}
+                    {receipt.primaryValue?.trim() || "Not present in response"}
                   </div>
                 </div>
 

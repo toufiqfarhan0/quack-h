@@ -40,7 +40,7 @@ export function StudioWorkspace() {
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   const [runMode, setRunMode] = useState<"live" | "replay">("live");
-  const [demonstrateQuirkLoop, setDemonstrateQuirkLoop] = useState(false);
+  const [demonstrateQuirkLoop, setDemonstrateQuirkLoop] = useState(true);
 
   const [isRunning, setIsRunning] = useState(false);
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -150,6 +150,7 @@ export function StudioWorkspace() {
 
         const decoder = new TextDecoder();
         let buffer = "";
+        let sawTerminalEvent = false;
 
         try {
           while (true) {
@@ -158,14 +159,17 @@ export function StudioWorkspace() {
             if (abortRef.current !== controller) break;
             buffer += decoder.decode(value, { stream: true });
 
-            const chunks = buffer.split("\n\n");
+            const chunks = buffer.split(/\r?\n\r?\n/);
             buffer = chunks.pop() ?? "";
 
             for (const chunk of chunks) {
-              const line = chunk.trim();
-              if (!line || line.startsWith(":") || !line.startsWith("data:")) continue;
-              const jsonStr = line.slice("data:".length).trim();
-              if (!jsonStr) continue;
+              const dataLines = chunk
+                .split(/\r?\n/)
+                .filter((l) => l.startsWith("data:"))
+                .map((l) => l.slice("data:".length).trim())
+                .filter(Boolean);
+              if (dataLines.length === 0) continue;
+              const jsonStr = dataLines.join("\n");
 
               let event: AuditStreamEvent;
               try {
@@ -186,15 +190,25 @@ export function StudioWorkspace() {
               } else if (event.type === "receipt") {
                 setReceipts((prev) => [...prev, event.receipt]);
               } else if (event.type === "summary") {
+                sawTerminalEvent = true;
                 setSummary(event.summary);
                 setStageMessage(
                   `Audit complete — ${event.summary.totalClaims} claims verified across ${event.summary.providersUsed.length} providers in ${(event.summary.elapsedMs / 1000).toFixed(1)}s.`
                 );
               } else if (event.type === "error") {
+                sawTerminalEvent = true;
                 setErrorMessage(event.message);
                 setStageMessage("Audit stopped.");
+              } else if (event.type === "done") {
+                sawTerminalEvent = true;
               }
             }
+          }
+          if (!sawTerminalEvent && abortRef.current === controller) {
+            setErrorMessage(
+              "Audit stream ended unexpectedly before completion. Click Run audit to retry."
+            );
+            setStageMessage("Audit interrupted.");
           }
         } finally {
           reader.cancel().catch(() => {});
@@ -225,7 +239,7 @@ export function StudioWorkspace() {
       setInputMode(preset.inputMode);
       if (preset.youtubeUrl) setYoutubeUrl(preset.youtubeUrl);
       if (preset.transcriptText) setTranscriptText(preset.transcriptText);
-      const quirkFlag = Boolean(preset.demonstrateQuirkLoop);
+      const quirkFlag = preset.demonstrateQuirkLoop ? true : demonstrateQuirkLoop;
       setDemonstrateQuirkLoop(quirkFlag);
       setSidebarOpen(false);
       setShowSourceEditor(false);
@@ -251,7 +265,7 @@ export function StudioWorkspace() {
         });
       }
     },
-    [runAudit]
+    [runAudit, demonstrateQuirkLoop]
   );
 
   const resetToComposer = useCallback(() => {
@@ -261,7 +275,7 @@ export function StudioWorkspace() {
     setInputMode("youtube");
     setYoutubeUrl("");
     setTranscriptText("");
-    setDemonstrateQuirkLoop(false);
+    setDemonstrateQuirkLoop(true);
     setClaims([]);
     setReceipts([]);
     setTraces([]);
@@ -310,7 +324,7 @@ export function StudioWorkspace() {
     a.href = url;
     a.download = `veritascut-dossier-${Date.now()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
   };
 
   const quirkCount = traces.filter(
@@ -440,7 +454,7 @@ export function StudioWorkspace() {
                   Demonstrate Quirk Loop
                 </span>
                 <span className="block text-[11px] text-[var(--muted)]">
-                  Show live 4xx/502 -&gt; fix -&gt; retry diffs
+                  Show live 400/502 -&gt; fix -&gt; retry diffs on YouTube &amp; Weather
                 </span>
               </span>
               <input
@@ -499,8 +513,8 @@ export function StudioWorkspace() {
           data-studio-fade
           className="sticky top-0 z-20 shrink-0 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur-sm lg:static"
         >
-          <div className="flex h-14 items-center justify-between gap-3 px-6 sm:px-8">
-            <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-8">
+            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
               <button
                 type="button"
                 aria-label="Open sidebar"
@@ -523,7 +537,7 @@ export function StudioWorkspace() {
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {hasActiveSession && !isRunning && (
                 <>
                   <button
@@ -773,7 +787,10 @@ export function StudioWorkspace() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInputMode("transcript")}
+                      onClick={() => {
+                        setInputMode("transcript");
+                        if (activePreset?.inputMode !== "transcript") setActivePresetId(null);
+                      }}
                       className={`inline-flex items-center gap-1.5 border-b-2 pb-2.5 text-xs font-medium transition-colors ${
                         inputMode === "transcript"
                           ? "border-[var(--ink)] text-[var(--ink)]"
