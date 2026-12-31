@@ -16,10 +16,12 @@ import {
 } from "@/lib/youtube";
 
 describe("youtube utilities", () => {
-  it("extracts valid 11-character IDs from standard, short, and shorts URLs", () => {
+  it("extracts valid 11-character IDs from standard, short, and shorts URLs while rejecting plain words", () => {
     expect(extractYoutubeId("https://www.youtube.com/watch?v=aircAruvnKk")).toBe("aircAruvnKk");
     expect(extractYoutubeId("https://youtu.be/jNQXAC9IVRw?t=10")).toBe("jNQXAC9IVRw");
     expect(extractYoutubeId("https://youtube.com/shorts/aircAruvnKk")).toBe("aircAruvnKk");
+    expect(extractYoutubeId("hello_world")).toBeNull();
+    expect(extractYoutubeId("information")).toBeNull();
     expect(extractYoutubeId("not-a-url")).toBeNull();
   });
 
@@ -38,18 +40,19 @@ describe("youtube utilities", () => {
     expect(segs[1].offsetMs).toBe(65_000);
   });
 
-  it("compacts oversized transcripts while prioritizing numeric segments", () => {
+  it("compacts oversized transcripts while prioritizing spoken numeric segments (ignoring [MM:SS] digits)", () => {
     const many = Array.from({ length: 120 }, (_, i) => ({
       offsetMs: i * 10_000,
       durationMs: 10_000,
       text:
-        i % 10 === 0
+        i >= 80 && i % 5 === 0
           ? `Stock price is $${100 + i} today.`
           : "Generic commentary without data ".repeat(4),
     }));
     const compact = buildCompactTranscriptText(many, 1200);
     expect(compact.length).toBeLessThanOrEqual(1200);
-    expect(compact).toContain("$100");
+    expect(compact).toContain("$180");
+    expect(compact).not.toContain("Generic commentary");
   });
 });
 
@@ -137,12 +140,15 @@ describe("Security & data-integrity guards", () => {
     expect(parsed?.totalActiveTvlBillions).toBeCloseTo(12.3, 1);
   });
 
-  it("rejects non-http(s) URLs and redacts Bearer tokens from error strings", () => {
+  it("rejects non-http(s) URLs and redacts Bearer tokens and query api_key secrets", () => {
     expect(sanitizeExternalUrl("https://www.sec.gov/10k")).toBe("https://www.sec.gov/10k");
     expect(sanitizeExternalUrl("javascript:alert(1)")).toBeUndefined();
     expect(sanitizeExternalUrl("data:text/html,hi")).toBeUndefined();
     expect(sanitizeSecretText("Auth failed for Bearer pk_live_secret123")).toBe(
       "Auth failed for Bearer [REDACTED]"
+    );
+    expect(sanitizeSecretText("Upstream error https://api.test/q?api_key=abc123&x=1")).toBe(
+      "Upstream error https://api.test/q?api_key=[REDACTED]&x=1"
     );
   });
 
@@ -155,7 +161,7 @@ describe("Security & data-integrity guards", () => {
     ]);
   });
 
-  it("pivots 402 out_of_credits instant failures to zero-credit public Produck routes", () => {
+  it("pivots 402 out_of_credits instant failures to zero-credit public Produck routes with URL-encoded titles", () => {
     expect(
       buildCreditFailoverPayload({
         domain: "web_fact",
@@ -165,6 +171,16 @@ describe("Security & data-integrity guards", () => {
     ).toEqual({
       route_id: "wikipedia:get:/page/summary/{title}",
       path_params: { title: "React" },
+    });
+    expect(
+      buildCreditFailoverPayload({
+        domain: "fx",
+        entity: "USD/INR",
+        symbolOrId: "USD/INR",
+      })
+    ).toEqual({
+      route_id: "wikipedia:get:/page/summary/{title}",
+      path_params: { title: "USD%2FINR" },
     });
     expect(
       buildCreditFailoverPayload({

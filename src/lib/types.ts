@@ -29,6 +29,7 @@ export interface ExtractedClaim {
   readonly entity: string;
   readonly symbolOrId: string;
   readonly claimedValue: string;
+  readonly referenceDate?: string;
   readonly searchIntent: string;
 }
 
@@ -38,7 +39,7 @@ export interface ProduckTraceEvent {
   readonly id: string;
   readonly claimId: string | null;
   readonly phase: TracePhase;
-  readonly mcpTool: "search" | "execute" | "cache";
+  readonly mcpTool: "search" | "execute" | "cache" | "fallback";
   readonly title: string;
   readonly provider?: string;
   readonly routeId?: string;

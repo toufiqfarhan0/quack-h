@@ -80,13 +80,13 @@ export function buildCreditFailoverPayload(claim: {
       query: { search: claim.entity || claim.symbolOrId, "per-page": "3" },
     };
   }
-  const title = (claim.entity || claim.symbolOrId || "Wikipedia")
+  const cleanTitle = (claim.entity || claim.symbolOrId || "Wikipedia")
     .replace(/\([^)]*\)/g, "")
     .trim()
     .replace(/\s+/g, "_");
   return {
     route_id: "wikipedia:get:/page/summary/{title}",
-    path_params: { title: title || "Wikipedia" },
+    path_params: { title: encodeURIComponent(cleanTitle || "Wikipedia") },
   };
 }
 
@@ -316,7 +316,22 @@ async function fetchYoutubeDirectCaptionsFallback(
     tracks.find((t) => t.languageCode?.startsWith("en")) ??
     tracks[0];
   if (!preferred?.baseUrl) return [];
-  const capRes = await fetch(`${preferred.baseUrl}&fmt=srv3`, { signal: combined });
+  let safeCapUrl: URL;
+  try {
+    safeCapUrl = new URL(preferred.baseUrl);
+    if (
+      safeCapUrl.protocol !== "https:" ||
+      (!safeCapUrl.hostname.endsWith(".youtube.com") &&
+        safeCapUrl.hostname !== "youtube.com" &&
+        !safeCapUrl.hostname.endsWith(".googlevideo.com"))
+    ) {
+      return [];
+    }
+    safeCapUrl.searchParams.set("fmt", "srv3");
+  } catch {
+    return [];
+  }
+  const capRes = await fetch(safeCapUrl.toString(), { signal: combined });
   if (!capRes.ok) return [];
   const xml = await capRes.text();
   return parseYoutubeTimedTextXml(xml);
@@ -409,7 +424,7 @@ export async function fetchTranscriptViaProduck(options: {
 
   const initialPayload: Record<string, unknown> = demonstrateQuirkLoop
     ? { route_id: routeId, query: { url: youtubeUrl } }
-    : { route_id: routeId, query: { url: youtubeUrl, mode: "native", lang: "en" } };
+    : { route_id: routeId, query: { url: youtubeUrl, mode: "native" } };
 
   const callCode = buildSafeExecuteCode(initialPayload);
   const callRes = await mcp.execute<RawExecuteResponse>(callCode, signal);
@@ -532,8 +547,9 @@ export async function fetchTranscriptViaProduck(options: {
       : [{ offsetMs: 0, durationMs: 30_000, text: String(body.content) }];
   }
 
-  // LAYER 2 FAILOVER: If Supadata's shared pool is temporarily down/5xx or returned empty,
-  // pull YouTube's public caption track directly so live YouTube auditing never fails!
+  // LAYER 3 DIRECT FAILOVER: If Supadata's shared pool is temporarily down/5xx or returned empty,
+  // pull YouTube's public caption track directly (honestly labeled as direct failover, not MCP retry).
+  let usedDirectFallback = false;
   if (segments.length === 0) {
     const idMatch = youtubeUrl.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
     const videoId = idMatch?.[1];
@@ -542,18 +558,18 @@ export async function fetchTranscriptViaProduck(options: {
       const directSegs = await fetchYoutubeDirectCaptionsFallback(videoId, signal).catch(() => []);
       if (directSegs.length > 0) {
         segments = [...directSegs];
-        quirkRecovered = true;
+        usedDirectFallback = true;
         emitTrace({
           id: nextTraceId(),
           claimId: null,
           phase: "retry",
-          mcpTool: "execute",
-          title: "Failover succeeded (200 OK) — public caption track captured",
+          mcpTool: "fallback",
+          title: "Direct caption failover (200 OK) — outside Produck MCP",
           provider: "youtube-captions",
           routeId: "youtube:direct:timedtext",
           status: 200,
           latencyMs: Date.now() - tFallback,
-          summary: `Supadata shared pool was transient 5xx; seamlessly recovered ${segments.length} timestamped segments from YouTube public captions.`,
+          summary: `Supadata returned ${finalStatus}; recovered ${segments.length} timestamped segments directly from YouTube timedtext XML (not counted as a Produck MCP retry).`,
           timestamp: new Date().toISOString(),
         });
       }
@@ -566,7 +582,9 @@ export async function fetchTranscriptViaProduck(options: {
     );
   }
 
-  setCached(cKey, segments);
+  if (!usedDirectFallback) {
+    setCached(cKey, segments);
+  }
   return { segments, fromCache: false, quirkRecovered, mcpCalls };
 }
 
@@ -580,7 +598,8 @@ export async function extractClaimsWithGroq(
   signal?: AbortSignal
 ): Promise<{ readonly claims: readonly ExtractedClaim[]; readonly model: string }> {
   const compactText = buildCompactTranscriptText(segments);
-  const cKey = cacheKey("claims_v2", { compactText });
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const cKey = cacheKey("claims_v3", { compactText, todayIso });
 
   if (useCache) {
     const hit = getCached<{ claims: ExtractedClaim[]; model: string }>(cKey);
@@ -591,21 +610,28 @@ export async function extractClaimsWithGroq(
 
   const system = `You extract strictly verifiable factual, numeric, or entity claims from timestamped video transcripts.
 Transcripts may be in English, Hindi, or Hinglish — output claim fields in clear English while preserving exact quoted numbers and tickers.
-Ignore opinions, advice, greetings, and predictions. Extract 3 to 6 concrete claims, ordered by timestampSec.
+AUTO-CAPTION / HINDI ASR RULES (CRITICAL):
+- Auto-captions split sentences across neighboring timestamps. ALWAYS read +-2 neighboring segments before extracting a claim so you preserve the exact verb (e.g. "lost ₹2.68 lakh crore" vs "market value ₹2.68 lakh crore", "added 20.8 GW" vs "total 20.8 GW") and the exact company/entity subject (e.g. "Adani Power" vs "India", "Adani Enterprises QIP" vs "US DoJ").
+- NEVER mash two unrelated ASR sentences into a nonsensical entity name.
+- ATOMIC EXCHANGE CLAIMS (CRITICAL): For stock/crypto videos, extract ONLY the concrete verifiable price, close, intraday low/high, or date-pinned EOD number — NEVER bundle subjective chartist jargon (like "near 810 support", "make or break", "20 rupees from support") or an unverified multi-month % return onto the same claim if it would make an exact verified price unverifiable.
+- STRICT TIMESTAMP GROUNDING: Every "timestampSec" MUST match a real [MM:SS] timestamp present in the transcript — NEVER invent a timestamp beyond the end of the transcript.
+- If the speaker cites a specific date (e.g. "30 December", "yesterday", "in September 2026"), set "referenceDate" to "YYYY-MM-DD" when an exact day is stated (using today's date provided in the prompt for "yesterday"). Omit "referenceDate" if no exact day is cited.
+STRICT EXCLUSIONS: Ignore opinions, advice, greetings, predictions, and hypothetical thought-experiment analogies or back-of-the-envelope metaphors (e.g. "2,600 years of nonstop reading", "100 million years of compute", "imagine 1 billion operations per second"). ONLY extract concrete real-world facts, dates, creators, prices, counts, versions, or specifications that can be verified in a primary database or search result.
+Extract 3 to 6 concrete claims, ordered by timestampSec.
 Domain classification rules:
-- "us_stock": US stock share price or ticker (AAPL, NVDA, TSLA)
-- "india_stock": Indian NSE/BSE stock share price (RELIANCE:NSE, TCS:NSE)
+- "us_stock": US stock share price, close, intraday low/high, or % change (AAPL, NVDA, TSLA)
+- "india_stock": Indian NSE/BSE stock share price, close, intraday low/high, or % change (RELIANCE:NSE, HDFCBANK:NSE, BIOCON:NSE, TCS:NSE)
 - "crypto": cryptocurrency price (bitcoin, ethereum, solana)
 - "defi": DeFi protocol TVL (aave, uniswap, lido)
 - "fx": currency exchange rate pair (USD/INR, EUR/USD)
 - "security_cve": software package vulnerability/CVE (lodash@4.17.20)
 - "github_repo": GitHub repository stars, forks, license, or activity (symbolOrId must be "owner/repo", e.g. "vercel/next.js" or "facebook/react")
 - "webpage_url": claim explicitly citing a specific https:// webpage URL to verify its live text (symbolOrId must be the exact https:// URL)
-- "encyclopedia": encyclopedic institutional, historical, or regulatory background facts verifiable on Wikipedia (symbolOrId must be the Wikipedia page title with underscores, e.g. "Securities_and_Exchange_Board_of_India")
+- "encyclopedia": ONLY broad institutional/regulatory definitions verifiable in a 2-sentence Wikipedia intro (symbolOrId must be the Wikipedia page title with underscores, e.g. "Securities_and_Exchange_Board_of_India")
 - "company_entity": ONLY legal registration / LEI / active legal entity status in GLEIF
 - "research_paper": academic research papers, citations, or OpenAlex works count
 - "weather": current city temperature or wind speed
-- "web_fact": SEC Form 10-K filings, earnings reports, technical standards (e.g. MNIST 28x28), or general web facts
+- "web_fact": SEC Form 10-K filings, earnings reports, conglomerate market-cap moves, release dates/creators (e.g. Transformer 2017 Google, React 2013 Facebook), parameter counts, technical standards (e.g. MNIST 28x28), or general web facts
 
 Return ONLY valid JSON:
 {
@@ -613,11 +639,12 @@ Return ONLY valid JSON:
     {
       "id": "c1",
       "timestampSec": 22,
-      "quote": "exact short quote from transcript",
+      "quote": "exact short quote from transcript (include neighboring words if needed for verb/subject clarity)",
       "domain": "us_stock | india_stock | crypto | defi | fx | security_cve | github_repo | webpage_url | encyclopedia | company_entity | research_paper | weather | web_fact",
-      "entity": "human readable subject",
+      "entity": "exact company or subject name",
       "symbolOrId": "US ticker (AAPL), Indian NSE ticker (RELIANCE:NSE), CoinGecko id (bitcoin), DefiLlama slug (aave), FX pair (USD/INR), npm pkg@ver (lodash@4.17.20), city name (Mumbai), or topic string",
-      "claimedValue": "exact numeric or factual assertion made by speaker",
+      "claimedValue": "exact numeric or factual assertion including verb (e.g. 'closed at ₹448 on 2026-12-30', 'lost ₹2.68 lakh crore in 2026')",
+      "referenceDate": "optional YYYY-MM-DD if exact trading day cited",
       "searchIntent": "short natural-language API goal for Produck hybrid router"
     }
   ]
@@ -625,8 +652,8 @@ Return ONLY valid JSON:
 
   const res = await groqJsonCompletion<{ claims?: ExtractedClaim[] }>({
     system,
-    user: `Timestamped transcript:\n${compactText}`,
-    maxTokens: 1400,
+    user: `Today's date (UTC): ${todayIso}\nTimestamped transcript:\n${compactText}`,
+    maxTokens: 1500,
     preferredOrder: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
     signal,
   });
@@ -647,18 +674,34 @@ Return ONLY valid JSON:
     "web_fact",
   ]);
 
+  const maxSegmentSec =
+    segments.length > 0
+      ? Math.max(
+          ...segments.map((s) => Math.ceil((s.offsetMs + s.durationMs) / 1000))
+        )
+      : 600;
+
   const claims: ExtractedClaim[] = (res.data.claims ?? [])
     .slice(0, 6)
-    .map((c, idx) => ({
-      id: c.id || `c${idx + 1}`,
-      timestampSec: Math.max(0, Math.round(Number(c.timestampSec) || 0)),
-      quote: String(c.quote ?? "").trim(),
-      domain: validDomains.has(c.domain) ? c.domain : "web_fact",
-      entity: String(c.entity ?? "Unknown").trim(),
-      symbolOrId: String(c.symbolOrId ?? c.entity ?? "").trim(),
-      claimedValue: String(c.claimedValue ?? "").trim(),
-      searchIntent: String(c.searchIntent ?? "web search").trim(),
-    }))
+    .map((c, idx) => {
+      const refDate =
+        typeof c.referenceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(c.referenceDate.trim())
+          ? c.referenceDate.trim()
+          : undefined;
+      const rawSec = Math.round(Number(c.timestampSec) || 0);
+      const clampedSec = Math.min(maxSegmentSec, Math.max(0, rawSec));
+      return {
+        id: c.id || `c${idx + 1}`,
+        timestampSec: clampedSec,
+        quote: String(c.quote ?? "").trim(),
+        domain: validDomains.has(c.domain) ? c.domain : "web_fact",
+        entity: String(c.entity ?? "Unknown").trim(),
+        symbolOrId: String(c.symbolOrId ?? c.entity ?? "").trim(),
+        claimedValue: String(c.claimedValue ?? "").trim(),
+        ...(refDate ? { referenceDate: refDate } : {}),
+        searchIntent: String(c.searchIntent ?? "web search").trim(),
+      };
+    })
     .filter((c) => c.quote.length > 0)
     .sort((a, b) => a.timestampSec - b.timestampSec);
 
@@ -676,7 +719,7 @@ const DOMAIN_FALLBACK_PROVIDER: Record<
   { readonly provider: string; readonly query: string }
 > = {
   us_stock: { provider: "finnhub", query: "stock quote current price" },
-  india_stock: { provider: "twelve-data", query: "latest stock price" },
+  india_stock: { provider: "twelve-data", query: "stock quote open high low close previous close" },
   crypto: { provider: "coingecko", query: "simple coin price" },
   defi: { provider: "defillama", query: "historical TVL of a protocol" },
   fx: { provider: "frankfurter", query: "single exchange rate pair" },
@@ -701,28 +744,6 @@ const CITY_COORDS: Record<string, { readonly lat: number; readonly lon: number }
   tokyo: { lat: 35.6762, lon: 139.6503 },
 };
 
-async function resolveCityCoords(
-  cityName: string,
-  mcp: ProduckMcpClient,
-  signal?: AbortSignal
-): Promise<{ readonly lat: number; readonly lon: number } | null> {
-  const lower = cityName.toLowerCase();
-  const known = Object.entries(CITY_COORDS).find(([k]) => lower.includes(k))?.[1];
-  if (known) return known;
-
-  const payload = {
-    route_id: "open-meteo-geocoding:get:/v1/search",
-    query: { name: cityName, count: "1" },
-  };
-  const res = await mcp.execute<RawExecuteResponse>(buildSafeExecuteCode(payload), signal);
-  const body = res.result?.body as { results?: { latitude?: number; longitude?: number }[] } | undefined;
-  const first = body?.results?.[0];
-  if (first && typeof first.latitude === "number" && typeof first.longitude === "number") {
-    return { lat: first.latitude, lon: first.longitude };
-  }
-  return null;
-}
-
 function parseNpmPackageSpec(spec: string): { readonly name: string; readonly version?: string } {
   const trimmed = spec.trim();
   const atIdx = trimmed.lastIndexOf("@");
@@ -740,7 +761,6 @@ async function buildCallPayload(
   claim: ExtractedClaim,
   demonstrateQuirkLoop: boolean,
   discovery: DiscoveryOutcome,
-  mcp: ProduckMcpClient,
   signal?: AbortSignal
 ): Promise<Record<string, unknown> | null> {
   const sym = claim.symbolOrId.trim();
@@ -749,14 +769,24 @@ async function buildCallPayload(
     const ticker = sym.replace(/[^A-Za-z0-9.-]/g, "").toUpperCase() || "AAPL";
     return { route_id: routeId, query: { symbol: ticker } };
   }
-  if (routeId === "twelve-data:get:/price") {
+  if (
+    routeId === "twelve-data:get:/price" ||
+    routeId === "twelve-data:get:/quote" ||
+    routeId === "twelve-data:get:/eod"
+  ) {
     const upper = sym.toUpperCase();
     const formatted = upper.includes(":")
       ? upper
       : claim.domain === "india_stock"
         ? `${upper}:NSE`
         : upper;
-    return { route_id: routeId, query: { symbol: formatted } };
+    return {
+      route_id: "twelve-data:get:/quote",
+      query: {
+        symbol: formatted,
+        ...(claim.referenceDate ? { referenceDate: claim.referenceDate } : {}),
+      },
+    };
   }
   if (routeId === "coingecko:get:/simple/price") {
     const coinMap: Record<string, string> = {
@@ -805,21 +835,38 @@ async function buildCallPayload(
     };
   }
   if (routeId === "open-meteo:get:/v1/forecast") {
-    const coords = await resolveCityCoords(claim.entity || sym, mcp, signal);
-    if (!coords) return null;
+    const lower = (claim.entity || sym).toLowerCase();
+    const known = Object.entries(CITY_COORDS).find(([k]) => lower.includes(k))?.[1];
+    if (known) {
+      return {
+        route_id: routeId,
+        query: {
+          latitude: demonstrateQuirkLoop ? known.lat : String(known.lat),
+          longitude: demonstrateQuirkLoop ? known.lon : String(known.lon),
+          current: "temperature_2m,wind_speed_10m",
+        },
+      };
+    }
+    // Unknown city -> trigger single-call Code Mode chain (open-meteo-geocoding -> open-meteo)
     return {
       route_id: routeId,
       query: {
-        latitude: demonstrateQuirkLoop ? coords.lat : String(coords.lat),
-        longitude: demonstrateQuirkLoop ? coords.lon : String(coords.lon),
+        city_chain: (claim.entity || sym).trim(),
         current: "temperature_2m,wind_speed_10m",
       },
     };
   }
+  if (routeId === "hackernews:get:/topstories.json") {
+    return { route_id: routeId };
+  }
   if (routeId === "wikipedia:get:/page/summary/{title}") {
+    const cleanTitle = (sym || claim.entity)
+      .replace(/\([^)]*\)/g, "")
+      .trim()
+      .replace(/\s+/g, "_");
     return {
       route_id: routeId,
-      path_params: { title: (sym || claim.entity).replace(/\s+/g, "_") },
+      path_params: { title: encodeURIComponent(cleanTitle || "Wikipedia") },
     };
   }
   if (routeId === "github:get:/repos/{owner}/{repo}") {
@@ -897,6 +944,28 @@ function summarizeEvidenceForPrompt(raw: unknown): string {
   if (!raw || typeof raw !== "object") return String(raw ?? "").slice(0, 600);
   const obj = raw as Record<string, unknown>;
 
+  if ("previous_close" in obj && "close" in obj && "symbol" in obj) {
+    const fmt = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Number(n.toFixed(2)) : v;
+    };
+    const eod = obj.eodOnDate as { datetime?: string; close?: unknown } | undefined;
+    return JSON.stringify({
+      symbol: obj.symbol,
+      name: obj.name,
+      exchange: obj.exchange,
+      currency: obj.currency,
+      latestDate: obj.datetime,
+      open: fmt(obj.open),
+      high: fmt(obj.high),
+      low: fmt(obj.low),
+      close: fmt(obj.close),
+      previous_close: fmt(obj.previous_close),
+      percent_change: fmt(obj.percent_change),
+      fifty_two_week: obj.fifty_two_week,
+      ...(eod ? { eodOnCitedDate: { date: eod.datetime, close: fmt(eod.close) } } : {}),
+    });
+  }
   if ("totalActiveTvlUsd" in obj && "name" in obj) {
     return JSON.stringify(obj).slice(0, 900);
   }
@@ -998,11 +1067,12 @@ export async function verifyClaimViaProduck(options: {
   readonly mcpCalls: number;
 }> {
   const { claim, mcp, useCache, demonstrateQuirkLoop, emitTrace, signal } = options;
-  const cKey = cacheKey("verify_v3", {
+  const cKey = cacheKey("verify_v4", {
     domain: claim.domain,
     symbolOrId: claim.symbolOrId,
     entity: claim.entity,
     claimedValue: claim.claimedValue,
+    referenceDate: claim.referenceDate,
     demonstrateQuirkLoop,
   });
 
@@ -1063,9 +1133,9 @@ export async function verifyClaimViaProduck(options: {
     if (domain === "security_cve") return id === "osv";
     if (domain === "github_repo") return id === "github";
     if (domain === "webpage_url") return id === "firecrawl";
-    if (domain === "encyclopedia") return id === "wikipedia";
-    if (domain === "company_entity") return id === "gleif";
-    if (domain === "research_paper") return id === "openalex";
+    if (domain === "encyclopedia") return id === "wikipedia" || id === "exa";
+    if (domain === "company_entity") return id === "gleif" || id === "wikipedia";
+    if (domain === "research_paper") return id === "openalex" || id === "wikipedia";
     if (domain === "weather") return id === "open-meteo";
     if (domain === "web_fact") return webFactProviders.has(id);
     return true;
@@ -1082,7 +1152,15 @@ export async function verifyClaimViaProduck(options: {
     if (candidates.length === 0) candidates = list;
     const usable = list.filter(c => c.auth_status === "public" || c.auth_status === "instant");
     if (usable.length > 0) {
-      chosen = usable[0];
+      // For stocks, prefer full OHLC quote/price routes over profile-only routes
+      chosen =
+        domain === "india_stock"
+          ? (usable.find(c => c.routeId === "twelve-data:get:/quote") ??
+            usable.find(c => /quote|price|eod/i.test(c.routeId)) ??
+            usable[0])
+          : domain === "us_stock"
+            ? (usable.find(c => /quote|price/i.test(c.routeId)) ?? usable[0])
+            : usable[0];
       candidates = list;
       discoveredViaHybrid = rankedUsable.includes(prov);
       break;
@@ -1107,7 +1185,7 @@ export async function verifyClaimViaProduck(options: {
     chosenAuthStatus: chosen?.auth_status ?? "instant",
     learnedQuirksCount: (detail?.learned_quirks ?? []).length,
     learnedQuirks: quirks,
-    schemaSummary: JSON.stringify(detail?.card?.requiredParams ?? []).slice(0, 240)
+    schemaSummary: JSON.stringify(detail?.card?.requiredParams ?? []).slice(0, 700)
   };
 }`;
 
@@ -1162,7 +1240,6 @@ export async function verifyClaimViaProduck(options: {
     claim,
     demonstrateQuirkLoop,
     discovery,
-    mcp,
     signal
   );
 
@@ -1183,9 +1260,26 @@ export async function verifyClaimViaProduck(options: {
     };
   }
 
-  // Code Mode superpower: for US equities (`finnhub:get:/quote`), chain BOTH `/quote` AND `/stock/profile2`
-  // in parallel inside a SINGLE `execute({ code })` sandbox call!
+  // Code Mode multi-route chaining inside a SINGLE `execute({ code })` sandbox call:
+  // 1) Finnhub `/quote` + `/stock/profile2` in parallel
+  // 2) Twelve Data `/quote` (full OHLC + prev close) + `/eod` (date-pinned historical close when cited!)
+  // 3) Open-Meteo `open-meteo-geocoding:/v1/search` -> `open-meteo:/v1/forecast`
+  // 4) Hacker News `/topstories.json` -> parallel `/item/{id}.json`
   const isChainedFinnhub = initialPayload.route_id === "finnhub:get:/quote";
+  const isChainedTwelveData = initialPayload.route_id === "twelve-data:get:/quote";
+  const tdQuery = isChainedTwelveData
+    ? (initialPayload.query as { symbol?: string; referenceDate?: string })
+    : null;
+  const cityToChain =
+    initialPayload.route_id === "open-meteo:get:/v1/forecast" &&
+    initialPayload.query &&
+    typeof initialPayload.query === "object" &&
+    "city_chain" in initialPayload.query
+      ? String((initialPayload.query as { city_chain?: unknown }).city_chain ?? "")
+      : "";
+  const isChainedWeather = cityToChain.length > 0;
+  const isChainedHn = initialPayload.route_id === "hackernews:get:/topstories.json";
+
   const callCode = isChainedFinnhub
     ? `async () => {
   const sym = ${JSON.stringify((initialPayload.query as { symbol?: string })?.symbol ?? "AAPL")};
@@ -1194,7 +1288,7 @@ export async function verifyClaimViaProduck(options: {
     produck.call({ route_id: "finnhub:get:/stock/profile2", query: { symbol: sym } })
   ]);
   return {
-    status: quote?.status ?? 200,
+    status: quote?.status ?? 500,
     body: {
       ...(quote?.body && typeof quote.body === "object" ? quote.body : { quote: quote?.body }),
       companyProfile: profile?.status === 200 && profile?.body && typeof profile.body === "object"
@@ -1203,9 +1297,68 @@ export async function verifyClaimViaProduck(options: {
     }
   };
 }`
-    : buildSafeExecuteCode(initialPayload);
+    : isChainedTwelveData
+      ? `async () => {
+  const sym = ${JSON.stringify(tdQuery?.symbol ?? "RELIANCE:NSE")};
+  const refDate = ${JSON.stringify(tdQuery?.referenceDate ?? null)};
+  const calls = [produck.call({ route_id: "twelve-data:get:/quote", query: { symbol: sym } })];
+  if (refDate) {
+    calls.push(produck.call({ route_id: "twelve-data:get:/eod", query: { symbol: sym, date: refDate } }));
+  }
+  const [quote, eod] = await Promise.all(calls);
+  const qBody = quote?.body && typeof quote.body === "object" ? quote.body : {};
+  const eBody = eod?.status === 200 && eod?.body && typeof eod.body === "object" ? eod.body : undefined;
+  return {
+    status: quote?.status ?? 500,
+    body: {
+      ...qBody,
+      ...(eBody ? { eodOnDate: { datetime: eBody.datetime, close: eBody.close, currency: eBody.currency } } : {})
+    }
+  };
+}`
+      : isChainedWeather
+        ? `async () => {
+  const geo = await produck.call({ route_id: "open-meteo-geocoding:get:/v1/search", query: { name: ${JSON.stringify(cityToChain)}, count: "1" } });
+  const first = geo?.body?.results?.[0];
+  if (!first) return { status: 404, body: { error: "City not found in open-meteo-geocoding" } };
+  const lat = ${demonstrateQuirkLoop ? "first.latitude" : "String(first.latitude)"};
+  const lon = ${demonstrateQuirkLoop ? "first.longitude" : "String(first.longitude)"};
+  return await produck.call({
+    route_id: "open-meteo:get:/v1/forecast",
+    query: { latitude: lat, longitude: lon, current: "temperature_2m,wind_speed_10m" }
+  });
+}`
+        : isChainedHn
+          ? `async () => {
+  const top = await produck.call({ route_id: "hackernews:get:/topstories.json" });
+  const ids = Array.isArray(top?.body) ? top.body.slice(0, 5) : [];
+  const items = await Promise.all(
+    ids.map(id => produck.call({ route_id: "hackernews:get:/item/{id}.json", path_params: { id: String(id) } }))
+  );
+  return {
+    status: top?.status ?? 500,
+    body: {
+      topStories: items
+        .map(r => r?.body)
+        .filter(Boolean)
+        .map(it => ({ id: it.id, title: it.title, url: it.url, score: it.score }))
+    }
+  };
+}`
+          : buildSafeExecuteCode(initialPayload);
   const callRes = await mcp.execute<RawExecuteResponse>(callCode, signal);
   mcpCalls += 1;
+
+  const isAnyChained = isChainedFinnhub || isChainedTwelveData || isChainedWeather || isChainedHn;
+  const chainDesc = isChainedFinnhub
+    ? `Chained quote + company profile in 1 Code Mode execute() (${callRes.latencyMs}ms).`
+    : isChainedTwelveData
+      ? tdQuery?.referenceDate
+        ? `Chained OHLC quote + historical EOD (${tdQuery.referenceDate}) in 1 Code Mode execute() (${callRes.latencyMs}ms).`
+        : `Fetched full OHLC + previous close + 52w range via Twelve Data (${callRes.latencyMs}ms).`
+      : isChainedWeather
+        ? `Chained geocoding -> weather forecast in 1 Code Mode execute() (${callRes.latencyMs}ms).`
+        : `Chained topstories -> 5 story items in 1 Code Mode execute() (${callRes.latencyMs}ms).`;
 
   let activeRouteId = String(initialPayload.route_id);
   let activeProvider = activeRouteId.split(":")[0];
@@ -1229,7 +1382,13 @@ export async function verifyClaimViaProduck(options: {
       activeStatus >= 200 && activeStatus < 300
         ? isChainedFinnhub
           ? `Executed ${activeRouteId} + /stock/profile2 (chained)`
-          : `Executed ${activeRouteId}`
+          : isChainedTwelveData && tdQuery?.referenceDate
+            ? `Executed ${activeRouteId} + /eod (${tdQuery.referenceDate})`
+            : isChainedWeather
+              ? `Executed geocoding + ${activeRouteId} (chained)`
+              : isChainedHn
+                ? `Executed ${activeRouteId} + /item/{id} (chained)`
+                : `Executed ${activeRouteId}`
         : `Hit ${activeStatus} on ${activeRouteId}`,
     provider: activeProvider,
     routeId: activeRouteId,
@@ -1238,8 +1397,8 @@ export async function verifyClaimViaProduck(options: {
     codeSnippet: callCode,
     summary:
       activeStatus >= 200 && activeStatus < 300
-        ? isChainedFinnhub
-          ? `Chained quote + company profile in 1 Code Mode execute() (${callRes.latencyMs}ms).`
+        ? isAnyChained
+          ? chainDesc
           : `Received primary JSON receipt in ${callRes.latencyMs}ms.`
         : `Call failed (${activeStatus}): ${sanitizeSecretText(JSON.stringify(activeBody).slice(0, 140))}`,
     timestamp: new Date().toISOString(),
@@ -1285,10 +1444,11 @@ export async function verifyClaimViaProduck(options: {
           fixSummary?: string;
         }>({
           system:
-            'You repair failed Produck API call payloads for the EXACT SAME route_id using the error message and requiredParams. Return JSON: {"canFixSameRoute":boolean,"repairedPayload":object,"fixSummary":string}. Never change route_id. If unfixable, set canFixSameRoute=false.',
+            'You repair failed Produck API call payloads for the EXACT SAME route_id using the error message, requiredParams, and Produck network learnedQuirks. Return JSON: {"canFixSameRoute":boolean,"repairedPayload":object,"fixSummary":string}. Never change route_id. If unfixable, set canFixSameRoute=false.',
           user: JSON.stringify({
             routeId: activeRouteId,
             requiredParams: discovery.schemaSummary,
+            learnedQuirks: discovery.learnedQuirks,
             failedPayload: initialPayload,
             error: sanitizeSecretText(JSON.stringify(parsedErrorBody).slice(0, 400)),
           }),
@@ -1349,7 +1509,14 @@ export async function verifyClaimViaProduck(options: {
     }
     activeBody = retryRes.result?.body ?? retryRes.result ?? retryRes.error;
     activeStatus = retryStatus;
-    quirkRecovered = retryStatus >= 200 && retryStatus < 300;
+    const isPriceDomain =
+      effectiveDomain === "us_stock" ||
+      effectiveDomain === "india_stock" ||
+      effectiveDomain === "crypto" ||
+      effectiveDomain === "defi" ||
+      effectiveDomain === "fx";
+    const isMismatchedCreditFallback = isOutOfCredits && isPriceDomain && activeProvider === "wikipedia";
+    quirkRecovered = retryStatus >= 200 && retryStatus < 300 && !isMismatchedCreditFallback;
 
     emitTrace({
       id: nextTraceId(),
@@ -1434,7 +1601,20 @@ export async function verifyClaimViaProduck(options: {
     sourceUrl,
   };
 
-  if (activeStatus >= 200 && activeStatus < 300) {
+  // Guard against cache poisoning: never cache empty/zero-price HTTP 200s or degraded 402 price fallbacks
+  const isEmptyOrZeroPrice = (() => {
+    if (!cleanReceipt || typeof cleanReceipt !== "object") return false;
+    const obj = cleanReceipt as Record<string, unknown>;
+    if (activeProvider === "finnhub" && obj.c === 0 && (obj.d === null || obj.d === undefined)) {
+      return true;
+    }
+    if (activeProvider === "gleif" && Array.isArray(obj.data) && obj.data.length === 0) {
+      return true;
+    }
+    return false;
+  })();
+
+  if (activeStatus >= 200 && activeStatus < 300 && !isEmptyOrZeroPrice) {
     setCached(cKey, bundle);
   }
 
@@ -1453,6 +1633,7 @@ export async function verifyClaimViaProduck(options: {
  */
 export async function judgeAllReceipts(
   bundles: readonly EvidenceBundle[],
+  useCache: boolean = false,
   signal?: AbortSignal
 ): Promise<{ readonly receipts: readonly ClaimReceipt[]; readonly model: string }> {
   const payload = bundles.map((b) => ({
@@ -1465,17 +1646,28 @@ export async function judgeAllReceipts(
     primaryData: summarizeEvidenceForPrompt(b.rawReceipt),
   }));
 
+  const jKey = cacheKey("judge_v2", payload);
+  if (useCache) {
+    const cached = getCached<{ receipts: ClaimReceipt[]; model: string }>(jKey);
+    if (cached && cached.receipts.length === bundles.length) {
+      return { receipts: cached.receipts, model: `${cached.model} (cached)` };
+    }
+  }
+
   const system = `You are a strict forensic data auditor. Compare each speaker claim ONLY against the supplied primary API JSON payload.
 Never accuse anyone of lying; use objective, neutral wording.
-Important data notes:
+Important data & fairness rules:
+- ENTITY MATCH (CRITICAL): NEVER return "matches" if the primary source is about a DIFFERENT company or entity than the claimed entity (return "unverifiable" instead).
+- ROUNDING TOLERANCE: If a speaker quotes an approximate/rounded figure (e.g. "around 1220" vs 1220.70, or "₹87,200 crore" vs "₹87,000 crore") within +-1.5% of the primary API value, treat it as "matches".
+- DATE-AWARE STOCK QUOTES (Twelve Data): Read "eodOnCitedDate.close" first if a specific date was cited; for any "closed at X" / "closed around X" claim, treat it as "matches" if EITHER "eodOnCitedDate.close", "previous_close", OR "close" is within +-1.5% (since market videos routinely recap the previous session's close); read "low"/"high" for intraday low/high claims. Always format INR prices to 2 decimals with ₹ (e.g. "₹831.00", "₹448.40", never "831" or "448.39999") and USD prices with $.
 - For OpenAlex, read "totalMatchingWorksInOpenAlex" for total works count (NOT "sampleReturnedInPage").
 - For DefiLlama, read "totalActiveTvlUsd" / "totalActiveTvlBillions".
 - For Exa web search, read the "textSnippet" and "title" fields to verify factual/technical/SEC claims.
 
 Verdict rules:
-- "matches": The primary API data clearly supports the claimed value, threshold, or fact.
-- "diverges": The primary API data clearly shows a materially different value or contradicts the threshold.
-- "unverifiable": The primary API returned an error, empty data, or lacks the needed field.
+- "matches": The primary API data clearly supports the claimed value, threshold, or fact (within +-1.5% rounding tolerance for approximate numbers).
+- "diverges": The primary API data clearly shows a materially different value (>1.5% off) or contradicts the threshold for the SAME entity.
+- "unverifiable": The primary API returned an error, empty data, a different entity, or lacks the needed field.
 
 Return ONLY valid JSON:
 {
@@ -1521,10 +1713,11 @@ Return ONLY valid JSON:
       claim: b.claim,
       verdict,
       confidence: v?.confidence ?? "medium",
-      headline: v?.headline ?? `Checked ${b.claim.entity} via ${b.provider}`,
-      primaryValue: v?.primaryValue ?? "See raw receipt",
+      headline: v?.headline?.trim() || `Checked ${b.claim.entity} via ${b.provider}`,
+      primaryValue: v?.primaryValue?.trim() || "Not present in response",
       explanation:
-        v?.explanation ?? "Primary API response captured; inspect the raw JSON receipt below.",
+        v?.explanation?.trim() ||
+        "Primary API response captured; inspect the raw JSON receipt below.",
       provider: b.provider,
       routeId: b.routeId,
       authStatus: b.authStatus,
@@ -1534,5 +1727,7 @@ Return ONLY valid JSON:
     };
   });
 
-  return { receipts, model: res.model };
+  const output = { receipts, model: res.model };
+  setCached(jKey, output);
+  return output;
 }

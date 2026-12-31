@@ -15,6 +15,7 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const MAX_LIVE_RUNS_PER_WINDOW = 20;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
@@ -28,6 +29,13 @@ function checkLiveRateLimit(ip: string): string | null {
     return "Too many concurrent live audits running. Wait a few seconds or switch to Replay mode.";
   }
   const now = Date.now();
+  if (ipBuckets.size > 100) {
+    for (const [k, vals] of ipBuckets.entries()) {
+      const fresh = vals.filter((t) => now - t < RATE_WINDOW_MS);
+      if (fresh.length === 0) ipBuckets.delete(k);
+      else ipBuckets.set(k, fresh);
+    }
+  }
   const timestamps = (ipBuckets.get(ip) ?? []).filter((t) => now - t < RATE_WINDOW_MS);
   if (timestamps.length >= MAX_LIVE_RUNS_PER_WINDOW) {
     return "Rate limit reached for live audits (20 per 10 minutes). Toggle off Live Produck MCP to replay cached runs.";
@@ -172,7 +180,9 @@ export async function POST(request: Request): Promise<Response> {
             demonstrateQuirkLoop,
             signal: runAbort.signal,
             emitTrace: (trace) => {
-              if (trace.provider) providersUsed.add(trace.provider);
+              if (trace.provider && trace.mcpTool !== "fallback") {
+                providersUsed.add(trace.provider);
+              }
               send({ type: "trace", trace });
             },
           });
@@ -260,14 +270,14 @@ export async function POST(request: Request): Promise<Response> {
 
         if (runAbort.signal.aborted) return;
 
-        // Stage 4: Synthesize strict receipt-backed verdicts in one batched Groq call
+        // Stage 4: Synthesize strict receipt-backed verdicts in one batched Groq call (cached on Replay!)
         send({
           type: "stage",
           stage: "judge",
           message: "Auditing primary-source JSON receipts against speaker claims...",
         });
 
-        const judged = await judgeAllReceipts(bundles, runAbort.signal);
+        const judged = await judgeAllReceipts(bundles, useCache, runAbort.signal);
         for (const receipt of judged.receipts) {
           send({ type: "receipt", receipt });
         }
@@ -275,6 +285,9 @@ export async function POST(request: Request): Promise<Response> {
         const matches = judged.receipts.filter((r) => r.verdict === "matches").length;
         const diverges = judged.receipts.filter((r) => r.verdict === "diverges").length;
         const unverifiable = judged.receipts.filter((r) => r.verdict === "unverifiable").length;
+
+        const effectiveMode: "live" | "replay" =
+          useCache && totalMcpCalls === 0 ? "replay" : "live";
 
         send({
           type: "summary",
@@ -290,7 +303,7 @@ export async function POST(request: Request): Promise<Response> {
             cacheHits,
             elapsedMs: Date.now() - tStart,
             groqModelUsed: `${extracted.model} + ${judged.model}`,
-            mode,
+            mode: effectiveMode,
           },
         });
 
