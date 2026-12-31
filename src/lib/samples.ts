@@ -101,6 +101,22 @@ export const SAMPLE_PRESETS: readonly SamplePreset[] = [
 [02:02] Finally on supply-chain security, lodash version 4.17.20 has known high-severity vulnerabilities in OSV.`,
   },
   {
+    id: "global-6-api-quirk-demo",
+    category: "Tech, OSS & Quirk Loop",
+    label: "6-API Global & Quirk Loop Tape",
+    badge: "NSE + OSS + Quirk",
+    description:
+      "Fresh 6-claim cross-domain tape: Infosys NSE, Alphabet (GOOGL), Dogecoin, VS Code GitHub stars, live nextjs.org Firecrawl scrape, and Bengaluru weather 400 -> 200 quirk repair.",
+    inputMode: "transcript",
+    demonstrateQuirkLoop: true,
+    transcriptText: `[00:15] In Indian IT, Infosys (INFY:NSE) is trading above 1,200 rupees per share on the NSE right now.
+[00:35] In US Big Tech, Alphabet (GOOGL) is trading above 150 US dollars per share on NASDAQ.
+[00:55] In crypto, Dogecoin is currently trading below 1 US dollar per coin.
+[01:15] On GitHub, Visual Studio Code (microsoft/vscode) has more than 150,000 stars.
+[01:35] The live Next.js homepage at https://nextjs.org describes Next.js as the React Framework for the Web.
+[01:55] Finally for India tech hub weather, Bengaluru current temperature is below 38 degrees Celsius today.`,
+  },
+  {
     id: "quirk-loop-showcase",
     category: "Tech, OSS & Quirk Loop",
     label: "Quirk-Loop Stress Test",
@@ -115,6 +131,28 @@ export const SAMPLE_PRESETS: readonly SamplePreset[] = [
 [01:18] Turning to AI infrastructure, NVIDIA filed its Form 10-K with the SEC covering fiscal year 2025.
 [01:43] In battery science, peer-reviewed research on solid state batteries already has hundreds of indexed works on OpenAlex.
 [02:09] Finally in digital assets, Ethereum is trading above 3,000 US dollars right now.`,
+  },
+  {
+    id: "live-youtube-indian-it-nse",
+    category: "Live YouTube",
+    label: "Indian IT: TCS, Wipro & Tata Tech",
+    badge: "Real YT · Hindi NSE",
+    description:
+      "Live Hindi Indian IT market video — verifies TCS (₹2,518.90), Wipro (₹185.26), and catches Tata Technologies (claimed ₹740 vs live ₹657.90) via Twelve Data OHLC.",
+    inputMode: "youtube",
+    youtubeUrl: "https://www.youtube.com/watch?v=x4ONEUC5mLo",
+    demonstrateQuirkLoop: true,
+  },
+  {
+    id: "live-youtube-zee-nse",
+    category: "Live YouTube",
+    label: "Zee Business: RIL, HDFC & Biocon",
+    badge: "Real YT · Hindi NSE",
+    description:
+      "Real Hindi Indian stock-market broadcast — pulls live Hindi ASR via Supadata MCP and checks NSE OHLC + date-pinned EOD closes via Twelve Data.",
+    inputMode: "youtube",
+    youtubeUrl: "https://www.youtube.com/watch?v=uQQw7ekYUo4",
+    demonstrateQuirkLoop: false,
   },
   {
     id: "live-youtube-supadata",
