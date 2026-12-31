@@ -47,6 +47,24 @@ function extractJsonObject(raw: string): string {
   return trimmed;
 }
 
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error("Audit cancelled by client."));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new Error("Audit cancelled by client."));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 export async function groqJsonCompletion<T>(options: {
   readonly system: string;
   readonly user: string;
@@ -98,6 +116,12 @@ export async function groqJsonCompletion<T>(options: {
 
       if (response.status === 429 || response.status >= 500) {
         errors.push(`${model}: HTTP ${response.status}`);
+        const retryAfterSec = Number(response.headers.get("retry-after") ?? "0");
+        const waitMs =
+          response.status === 429
+            ? Math.min(3_500, Math.max(800, Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? retryAfterSec * 1000 : 1_000))
+            : 400;
+        await abortableDelay(waitMs, options.signal);
         continue;
       }
 
