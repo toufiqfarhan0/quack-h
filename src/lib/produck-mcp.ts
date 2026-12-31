@@ -19,7 +19,9 @@ export interface McpToolResult<T = unknown> {
 }
 
 export function sanitizeSecretText(input: string): string {
-  let clean = input.replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]");
+  let clean = input
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [REDACTED]")
+    .replace(/([?&](?:api_?key|token|access_token|secret|key)=)[^&\s"'<>]+/gi, "$1[REDACTED]");
   for (const envName of ["PRODUCK_API_KEY", "GROQ_API_KEY"] as const) {
     const val = process.env[envName]?.trim();
     if (val && val.length >= 8) {
@@ -247,10 +249,13 @@ export class ProduckMcpClient {
         logs: [],
       };
     } catch (err) {
-      if (usedSessionId && this.sessionId === usedSessionId) {
+      const msg = sanitizeSecretText(err instanceof Error ? err.message : String(err));
+      // Only invalidate the shared MCP session if the server explicitly rejected the session
+      // (avoid wiping a healthy session out from under concurrent Promise.all calls on a per-call timeout)
+      const isSessionDead = /HTTP\s+(400|404)|session/i.test(msg);
+      if (isSessionDead && usedSessionId && this.sessionId === usedSessionId) {
         this.sessionId = null;
       }
-      const msg = sanitizeSecretText(err instanceof Error ? err.message : String(err));
       return {
         ok: false,
         result: null,
