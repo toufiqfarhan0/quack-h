@@ -4,7 +4,6 @@ const MAX_TRANSCRIPT_CHARS = 8_500;
 
 export function extractYoutubeId(input: string): string | null {
   const trimmed = input.trim();
-  if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
   try {
     const url = new URL(trimmed);
     const host = url.hostname.replace(/^www\./, "");
@@ -96,9 +95,17 @@ export function buildCompactTranscriptText(
   const full = formatted.join("\n");
   if (full.length <= maxChars) return full;
 
-  // Prefer segments containing digits, %, currency symbols, or tickers when truncating long videos
-  const denseLines = formatted.filter((l) => /[\d$₹€%]|CVE|TVL|NSE|API|paper|billion|million/i.test(l));
-  const candidate = denseLines.length >= 8 ? denseLines.join("\n") : full;
+  // Prefer segments whose SPOKEN TEXT (excluding the [MM:SS] timestamp) contains numbers,
+  // currency symbols, or domain keywords when compacting long videos.
+  const denseSegments = segments.filter((s) =>
+    /[\d$₹€%]|CVE|TVL|NSE|API|paper|billion|million|thousand|star|price|rate|lei|sec\b/i.test(
+      s.text
+    )
+  );
+  const denseLines = denseSegments.map(
+    (s) => `[${formatTimestamp(s.offsetMs / 1000)}] ${s.text.replace(/\s+/g, " ").trim()}`
+  );
+  const candidate = denseLines.length >= 6 ? denseLines.join("\n") : full;
   return candidate.slice(0, maxChars);
 }
 
