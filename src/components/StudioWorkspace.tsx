@@ -63,6 +63,20 @@ export function StudioWorkspace() {
   const workspaceRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const autoStartedRef = useRef(false);
+  const replayCacheRef = useRef<
+    Map<
+      string,
+      {
+        youtubeId: string | null;
+        durationSec: number;
+        segments: readonly TranscriptSegment[];
+        claims: readonly ExtractedClaim[];
+        receipts: readonly ClaimReceipt[];
+        traces: readonly ProduckTraceEvent[];
+        summary: AuditSummary;
+      }
+    >
+  >(new Map());
 
   useEffect(() => {
     const prefersReduced =
@@ -116,6 +130,51 @@ export function StudioWorkspace() {
       const effectiveQuirk = overrides?.demonstrateQuirkLoop ?? demonstrateQuirkLoop;
       const effectiveRunMode = overrides?.mode ?? runMode;
 
+      const replayKey = `${effectiveInputMode}:${(effectiveInputMode === "youtube"
+        ? effectiveUrl
+        : effectiveText
+      ).trim()}`;
+
+      if (effectiveRunMode === "replay") {
+        let cached = replayCacheRef.current.get(replayKey);
+        if (!cached && typeof window !== "undefined") {
+          try {
+            const raw = window.sessionStorage.getItem(`veritascut:replay:${replayKey.slice(0, 120)}`);
+            if (raw) {
+              const parsed = JSON.parse(raw) as { key: string; data: typeof cached };
+              if (parsed.key === replayKey && parsed.data) {
+                cached = parsed.data;
+                replayCacheRef.current.set(replayKey, cached);
+              }
+            }
+          } catch {
+            // Ignore storage quota or private-browsing errors
+          }
+        }
+        if (cached) {
+          setIsRunning(false);
+          setErrorMessage(null);
+          setShowSourceEditor(false);
+          setYoutubeId(cached.youtubeId);
+          setDurationSec(cached.durationSec);
+          setSegments(cached.segments);
+          setClaims(cached.claims);
+          setReceipts(cached.receipts);
+          setTraces(cached.traces.map((t) => ({ ...t, fromCache: true })));
+          const replaySummary: AuditSummary = {
+            ...cached.summary,
+            mode: "replay",
+            mcpCalls: 0,
+            elapsedMs: 0,
+          };
+          setSummary(replaySummary);
+          setStageMessage(
+            `Replay complete — ${replaySummary.totalClaims} claims restored across ${replaySummary.providersUsed.length} providers in 0.0s (0 MCP credits, 0 Groq tokens).`
+          );
+          return;
+        }
+      }
+
       setIsRunning(true);
       setErrorMessage(null);
       setStageMessage("Connecting to Produck MCP router...");
@@ -125,6 +184,13 @@ export function StudioWorkspace() {
       setSummary(null);
       setActiveClaimId(null);
       setShowSourceEditor(false);
+
+      let capturedYoutubeId: string | null = null;
+      let capturedDurationSec = 150;
+      let capturedSegments: readonly TranscriptSegment[] = [];
+      let capturedClaims: readonly ExtractedClaim[] = [];
+      const capturedReceipts: ClaimReceipt[] = [];
+      const capturedTraces: ProduckTraceEvent[] = [];
 
       try {
         const response = await fetch("/api/analyze", {
@@ -180,14 +246,20 @@ export function StudioWorkspace() {
               if (event.type === "stage") {
                 setStageMessage(event.message);
               } else if (event.type === "transcript") {
+                capturedYoutubeId = event.youtubeId;
+                capturedDurationSec = event.durationSec;
+                capturedSegments = event.segments;
                 setYoutubeId(event.youtubeId);
                 setDurationSec(event.durationSec);
                 setSegments(event.segments);
               } else if (event.type === "claims") {
+                capturedClaims = event.claims;
                 setClaims(event.claims);
               } else if (event.type === "trace") {
+                capturedTraces.push(event.trace);
                 setTraces((prev) => [...prev, event.trace]);
               } else if (event.type === "receipt") {
+                capturedReceipts.push(event.receipt);
                 setReceipts((prev) => [...prev, event.receipt]);
               } else if (event.type === "summary") {
                 sawTerminalEvent = true;
@@ -195,6 +267,26 @@ export function StudioWorkspace() {
                 setStageMessage(
                   `Audit complete — ${event.summary.totalClaims} claims verified across ${event.summary.providersUsed.length} providers in ${(event.summary.elapsedMs / 1000).toFixed(1)}s.`
                 );
+                const snapshot = {
+                  youtubeId: capturedYoutubeId,
+                  durationSec: capturedDurationSec,
+                  segments: capturedSegments,
+                  claims: capturedClaims,
+                  receipts: capturedReceipts,
+                  traces: capturedTraces,
+                  summary: event.summary,
+                };
+                replayCacheRef.current.set(replayKey, snapshot);
+                if (typeof window !== "undefined") {
+                  try {
+                    window.sessionStorage.setItem(
+                      `veritascut:replay:${replayKey.slice(0, 120)}`,
+                      JSON.stringify({ key: replayKey, data: snapshot })
+                    );
+                  } catch {
+                    // Ignore storage quota errors
+                  }
+                }
               } else if (event.type === "error") {
                 sawTerminalEvent = true;
                 setErrorMessage(event.message);
