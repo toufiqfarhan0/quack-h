@@ -4,7 +4,7 @@ A 15-minute market, crypto, or tech video can drop six confident numbers — an 
 
 That is why we built **VeritasCut**: paste any YouTube URL (English, Hindi, or Hinglish) or timestamped transcript, and get a receipt-first forensic timeline backed by **16 live primary APIs across all 5 Slide 6/6 categories** — plus a downloadable JSON proof dossier. **[Produck MCP](https://agentic.tryproduck.com/quickstart)** is the live runtime API router inside VeritasCut — giving our agent two tools (`search({ code })` and `execute({ code })`) across 55 indexed services instead of sixteen brittle wrappers.
 
-Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Studio: [/studio](https://veritascut.vercel.app/studio) · 9-Slide Pitch Deck: [/pitch](https://veritascut.vercel.app/pitch) · API Health: [/api/health](https://veritascut.vercel.app/api/health) · GitHub: [toufiqfarhan0/quack-h](https://github.com/toufiqfarhan0/quack-h). Clone this repo and follow [Quick start](#quick-start) to run the exact same stack locally.
+Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Walkthrough: [youtu.be/5zDlfrFnAsg](https://youtu.be/5zDlfrFnAsg) · X Thread: [x.com/velnoxvwwd](https://x.com/velnoxvwwd/status/2138937860996940219) · Live Studio: [/studio](https://veritascut.vercel.app/studio) · 9-Slide Pitch Deck: [/pitch](https://veritascut.vercel.app/pitch) · API Health: [/api/health](https://veritascut.vercel.app/api/health) · GitHub: [toufiqfarhan0/quack-h](https://github.com/toufiqfarhan0/quack-h). Clone this repo and follow [Quick start](#quick-start) to run the exact same stack locally.
 
 ## Screenshots (Captured Live on Production Vercel)
 
@@ -20,6 +20,8 @@ Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Studio:
 
 | | |
 | --- | --- |
+| **Live walkthrough video (YouTube)** | https://youtu.be/5zDlfrFnAsg |
+| **Launch thread (X)** | https://x.com/velnoxvwwd/status/2138937860996940219 |
 | **Live web app** | https://veritascut.vercel.app |
 | **Live Studio** | https://veritascut.vercel.app/studio |
 | **9-slide visual pitch (BlockFrame)** | https://veritascut.vercel.app/pitch |

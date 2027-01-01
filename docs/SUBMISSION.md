@@ -17,7 +17,8 @@ Ready for `https://agentic.tryproduck.com/hackathon/quack/submit` (deadline: **J
 | **Project name*** (`projectName`) | `VeritasCut` |
 | **GitHub repo URL*** (`githubRepoUrl`) | `https://github.com/toufiqfarhan0/quack-h` |
 | **Live demo URL** (`liveDemoUrl`) | `https://veritascut.vercel.app` |
-| **Demo video URL** (`demoVideoUrl`) | `<paste YouTube / Loom link after recording from docs/DEMO.md>` |
+| **Demo video URL** (`demoVideoUrl`) | `https://youtu.be/5zDlfrFnAsg` |
+| **X launch thread** | `https://x.com/velnoxvwwd/status/2138937860996940219` |
 
 ---
 
