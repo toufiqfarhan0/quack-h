@@ -4,17 +4,29 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const TOTAL_SLIDES = 8;
+const TOTAL_SLIDES = 9;
 
 const SLIDE_GROUNDS = [
   "bg-[#FFDC8B]",
   "bg-[#C0F7FE]",
+  "bg-[#F7CB46]",
   "bg-[#FFFDF5]",
   "bg-[#99E885]",
   "bg-[#FE90E8]",
   "bg-[#F7CB46]",
   "bg-[#FFFDF5]",
   "bg-[#000000]",
+] as const;
+
+const REVEAL_STARS = [
+  { char: "★", className: "top-[4%] left-[8%]", delay: "0.05s" },
+  { char: "✦", className: "top-0 left-[42%]", delay: "0.12s" },
+  { char: "★", className: "top-[6%] right-[10%]", delay: "0.18s" },
+  { char: "✧", className: "top-[46%] left-0", delay: "0.24s" },
+  { char: "★", className: "top-[48%] right-0", delay: "0.30s" },
+  { char: "✦", className: "bottom-[8%] left-[12%]", delay: "0.36s" },
+  { char: "✧", className: "bottom-0 left-[48%]", delay: "0.42s" },
+  { char: "★", className: "bottom-[10%] right-[8%]", delay: "0.48s" },
 ] as const;
 
 export default function PitchPage() {
@@ -58,7 +70,7 @@ export default function PitchPage() {
     else if (delta > 50) prev();
   };
 
-  const isDark = slide === 7;
+  const isDark = slide === 8;
 
   return (
     <div
@@ -200,8 +212,46 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 3: Find · Call · Learn 3-Card Feature Row (BlockFrame Slide 3 — Offwhite + protruding yellow notches) */}
+        {/* SLIDE 3 (NEW): "That's why we built VeritasCut" reveal slide */}
         {slide === 2 && (
+          <section className="relative flex w-full max-w-[920px] flex-col items-center justify-center border-[4px] border-black bg-[#FFFDF5] px-8 py-14 text-center shadow-[8px_8px_0_#000] sm:px-16 sm:py-20">
+            <span className="pointer-events-none absolute -top-2 -left-2 h-5 w-5 border-t-[4px] border-l-[4px] border-black" />
+            <span className="pointer-events-none absolute -top-2 -right-2 h-5 w-5 border-t-[4px] border-r-[4px] border-black" />
+            <span className="pointer-events-none absolute -bottom-2 -left-2 h-5 w-5 border-b-[4px] border-l-[4px] border-black" />
+            <span className="pointer-events-none absolute -right-2 -bottom-2 h-5 w-5 border-r-[4px] border-b-[4px] border-black" />
+
+            <p className="font-mono-code text-[clamp(15px,2vw,22px)] font-bold tracking-[-0.01em] text-black">
+              That’s why we built
+            </p>
+
+            <div className="relative mt-4 inline-flex items-center justify-center px-10 py-7 sm:px-14 sm:py-9">
+              <span className="pointer-events-none absolute inset-0" aria-hidden="true">
+                {REVEAL_STARS.map((star, idx) => (
+                  <span
+                    key={idx}
+                    style={{ animationDelay: star.delay }}
+                    className={`animate-pitch-star absolute text-lg leading-none text-black sm:text-xl ${star.className}`}
+                  >
+                    {star.char}
+                  </span>
+                ))}
+              </span>
+
+              <h2 className="relative border-[4px] border-black bg-[#C0F7FE] px-6 py-3 text-[clamp(38px,7vw,84px)] leading-[0.95] font-black tracking-[-0.03em] text-black uppercase shadow-[6px_6px_0_#000] sm:px-10 sm:py-4">
+                VeritasCut
+              </h2>
+            </div>
+
+            <p className="mt-6 max-w-[40ch] text-[clamp(15px,1.5vw,20px)] leading-[1.6] font-semibold text-black/80">
+              Produck MCP is the live router.
+              <br />
+              Two tools discover, chain, and self-heal 16 primary APIs — end to end.
+            </p>
+          </section>
+        )}
+
+        {/* SLIDE 4: Find · Call · Learn 3-Card Feature Row (BlockFrame Slide 3 — Offwhite + protruding yellow notches) */}
+        {slide === 3 && (
           <section className="w-full max-w-[1160px]">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -268,8 +318,8 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 4: Data & Reuse Lift Chart Frame (BlockFrame Slide 4 — Green ground + SVG bar chart + Cream stat column) */}
-        {slide === 3 && (
+        {/* SLIDE 5: Data & Reuse Lift Chart Frame (BlockFrame Slide 4 — Green ground + SVG bar chart + Cream stat column) */}
+        {slide === 4 && (
           <section className="w-full max-w-[1160px] border-[4px] border-black bg-[#FFFDF5] p-6 shadow-[8px_8px_0_#000] sm:p-9">
             <div className="flex flex-wrap items-center justify-between gap-4 border-b-[3px] border-black pb-4">
               <div>
@@ -383,8 +433,8 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 5: Real Live Hindi YouTube Proof Quote (BlockFrame Slide 5 — Pink ground + Quote Frame) */}
-        {slide === 4 && (
+        {/* SLIDE 6: Real Live Hindi YouTube Proof Quote (BlockFrame Slide 5 — Pink ground + Quote Frame) */}
+        {slide === 5 && (
           <section className="relative w-full max-w-[1000px] border-[4px] border-black bg-[#FFFDF5] p-8 shadow-[8px_8px_0_#000] sm:p-14">
             <span className="pointer-events-none absolute -top-2 -left-2 h-5 w-5 border-t-[4px] border-l-[4px] border-black" />
             <span className="pointer-events-none absolute -top-2 -right-2 h-5 w-5 border-t-[4px] border-r-[4px] border-black" />
@@ -419,8 +469,8 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 6: Full-Bleed 50/50 Quirk Loop Split (BlockFrame Slide 6 — Dark visual left + Offwhite numbered list right) */}
-        {slide === 5 && (
+        {/* SLIDE 7: Full-Bleed 50/50 Quirk Loop Split (BlockFrame Slide 6 — Dark visual left + Offwhite numbered list right) */}
+        {slide === 6 && (
           <section className="grid w-full max-w-[1160px] grid-cols-1 border-[4px] border-black bg-[#FFFDF5] shadow-[8px_8px_0_#000] lg:grid-cols-2">
             {/* Left dark visual */}
             <div className="relative flex flex-col justify-between bg-black p-7 text-white sm:p-10">
@@ -496,8 +546,8 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 7: 4-Step Connected Horizontal Timeline (BlockFrame Slide 7 — Shared borders + 4 pastel fills) */}
-        {slide === 6 && (
+        {/* SLIDE 8: 4-Step Connected Horizontal Timeline (BlockFrame Slide 7 — Shared borders + 4 pastel fills) */}
+        {slide === 7 && (
           <section className="w-full max-w-[1160px]">
             <span className="inline-block border-[3px] border-black bg-[#FE90E8] px-4 py-1.5 font-mono-code text-xs font-bold uppercase shadow-[4px_4px_0_#000]">
               END-TO-END PIPELINE · STREAMING SSE
@@ -552,8 +602,8 @@ export default function PitchPage() {
           </section>
         )}
 
-        {/* SLIDE 8: Inverted Black Close Slide (BlockFrame Slide 10 — Black ground, white 4px frame, 12px yellow shadow) */}
-        {slide === 7 && (
+        {/* SLIDE 9: Inverted Black Close Slide (BlockFrame Slide 10 — Black ground, white 4px frame, 12px yellow shadow) */}
+        {slide === 8 && (
           <section className="w-full max-w-[960px] border-[4px] border-white bg-black p-8 text-white shadow-[12px_12px_0_#F7CB46] sm:p-14">
             <span className="inline-block border-[3px] border-white bg-[#FE90E8] px-4 py-1.5 font-mono-code text-xs font-bold text-black uppercase shadow-[4px_4px_0_#FFF]">
               JUDGE VERITASCUT IN 90 SECONDS

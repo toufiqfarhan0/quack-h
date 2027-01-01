@@ -55,5 +55,5 @@ Produck is not a build-time IDE sidecar — it is the live execution engine insi
 ### Links
 - **Live Web App**: https://veritascut.vercel.app
 - **Live Studio**: https://veritascut.vercel.app/studio
-- **8-Slide Pitch Deck**: https://veritascut.vercel.app/pitch
+- **9-Slide Pitch Deck**: https://veritascut.vercel.app/pitch
 - **Public GitHub Repo**: https://github.com/toufiqfarhan0/quack-h
