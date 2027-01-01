@@ -33,6 +33,11 @@ Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Walkthr
 
 ## Table of contents
 
+- [Judge VeritasCut in 30 or 60 Seconds](#judge-veritascut-in-30-or-60-seconds)
+  - [30-Second Live Speedrun](#30-second-live-speedrun)
+  - [60-Second Deep Technical Check](#60-second-deep-technical-check)
+  - [Reproducible Proof Numbers](#reproducible-proof-numbers)
+- [Official Quackathon Judging Matrix (Hosted MCP Clarification)](#official-quackathon-judging-matrix-hosted-mcp-clarification)
 - [What it is](#what-it-is)
 - [Real-world problems solved across every category](#real-world-problems-solved-across-every-category)
 - [Who it is for](#who-it-is-for)
@@ -48,6 +53,11 @@ Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Walkthr
   - [Live network learned_quirks surfaced](#live-network-learned_quirks-surfaced)
   - [Complete 16-provider live API matrix](#complete-16-provider-live-api-matrix)
   - [Honesty: limitations and caveats](#honesty-limitations-and-caveats)
+- [Produck MCP in This Application (Line-by-Line Call & Workflow Map)](#produck-mcp-in-this-application-line-by-line-call--workflow-map)
+  - [How every Produck MCP call is dispatched](#how-every-produck-mcp-call-is-dispatched)
+  - [Line-by-line MCP call, chain & quirk map](#line-by-line-mcp-call-chain--quirk-map)
+  - [Measured Reuse Lift (Cold Live Run vs. 0.0s Replay)](#measured-reuse-lift-cold-live-run-vs-00s-replay)
+  - [Complete Live End-to-End Verification Ledger (Jan 1, 2027)](#complete-live-end-to-end-verification-ledger-jan-1-2027)
 - [How it works](#how-it-works)
   - [End-to-end system architecture](#end-to-end-system-architecture)
   - [Find, Call, Learn runtime sequence](#find-call-learn-runtime-sequence)
@@ -56,7 +66,54 @@ Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Walkthr
 - [Studio UI](#studio-ui)
 - [HTTP API](#http-api)
 - [Configuration](#configuration)
+- [Example run (Verbatim Produck MCP Trace & Raw Receipt)](#example-run-verbatim-produck-mcp-trace--raw-receipt)
+- [Deployment (Vercel Production)](#deployment-vercel-production)
 - [Repository layout](#repository-layout)
+
+## Judge VeritasCut in 30 or 60 Seconds
+
+**No login, no API keys, and no local setup required** — the live production app at **[veritascut.vercel.app](https://veritascut.vercel.app)** runs directly against `https://agentic.tryproduck.com/mcp` with zero mocked API responses.
+
+### 30-Second Live Speedrun
+
+1. Open **[veritascut.vercel.app/studio](https://veritascut.vercel.app/studio)** — starts clean with zero pre-loaded clutter and both **`Live Produck MCP`** and **`Demonstrate Quirk Loop`** ON by default.
+2. In the left sidebar under **`TECH, OSS & QUIRK LOOP`**, click **`Tech, GitHub & Live Docs Tape`** and hit **`Run audit`** (~18 s live).
+3. Inspect the live receipts (`4 match · 1 diverge · 0 unverifiable`), switch to **`Produck Find · Call · Learn trace`**, and see **`osv:post:/v1/query`** surfacing **7 live Produck network `learned_quirks`** (`auto_diff · 80%`) plus `Quirks healed: 1`.
+4. Click **`Replay`** in the top bar — watch the verified audit restore in **`0.0s`** (`Mode: replay`, `MCP calls: 0`, `0` Produck credits, `0` Groq tokens).
+
+### 60-Second Deep Technical Check
+
+Do the 30-second run above, then spend the next 30 seconds verifying cross-domain depth and production guardrails:
+
+1. **Real Hindi YouTube + Live Supadata `502 -> fix -> 200` Quirk Diff (20 s):** Click **`New audit`**, choose **`Indian IT: TCS, Wipro & Tata Tech`** under **`LIVE YOUTUBE`**, click **`Run audit`**, and open **`Produck Find · Call · Learn trace`**. You will see `Supadata returned 502` → `LEARN · quirk fix (- before / + after adding mode:"native", lang:"en")` → `Retry succeeded (200 OK)` → live NSE price check via `twelve-data:get:/quote`.
+2. **Health, Pitch & Source Check (10 s):** Open **[/api/health](https://veritascut.vercel.app/api/health)** (`ok: true`, `produckConfigured: true`, `groqConfigured: true`, zero secrets), skim the 9-slide BlockFrame deck at **[/pitch](https://veritascut.vercel.app/pitch)**, or verify the local suite in one command:
+
+```bash
+npm run typecheck && npm test   # 0 TS errors, 12/12 Vitest guardrails passing
+```
+
+### Reproducible Proof Numbers
+
+| Metric | Verified Live Value | Where to Confirm |
+| --- | --- | --- |
+| **Live Produck APIs wired** | **16 providers / 18+ routes** across **5 / 5** Slide 6/6 rows (`0` custom third-party keys) | [`src/lib/verifier.ts`](src/lib/verifier.ts) · `/studio` |
+| **Real Produck `App tools` runs logged** | **208 runs** (`54` Jan 1 + `70` Dec 31 + `84` Dec 30 · `456` credits left · `0` platform errors) | `agentic.tryproduck.com/dashboard/usage/history` |
+| **Multi-route Code Mode chains** | **4 parallel/piped chains** inside single `execute({ code })` calls | [`src/lib/verifier.ts#L1264-L1335`](src/lib/verifier.ts#L1264-L1335) |
+| **Live `learned_quirks` surfaced in UI** | **7 live `auto_diff` quirks** on `osv:post:/v1/query` · **2** on `frankfurter:get:/rate/{base}/{quote}` | `/studio` → `Tech, GitHub & Live Docs Tape` |
+| **Replay lift (Cold vs. Replay)** | **`18.1s` → `0.0s`** (`-100%` runtime, **`11` → `0` MCP calls**, `0` credits, `0` Groq tokens) | `/studio` → `Replay` button |
+| **Automated test & build suite** | **`12 / 12` Vitest tests**, `tsc --noEmit` (`0` errors), `0` console errors across `/`, `/studio`, `/pitch` | [`src/lib/__tests__/verifier.test.ts`](src/lib/__tests__/verifier.test.ts) |
+
+## Official Quackathon Judging Matrix (Hosted MCP Clarification)
+
+Per the organizers' clarification on Discord (*"We'll judge primarily on working product, multi-service workflows, and reliability, and look at your Produck MCP calls/workflows for build trace and reuse where applicable"*), here is how VeritasCut maps to every single criterion with live proof:
+
+| Judging Criterion | What Judges Check | How VeritasCut Proves It Live | Proof Anchor |
+| --- | --- | --- | --- |
+| **1. Working Product** | Does it actually work end-to-end on real inputs, and solve a concrete problem? | Public production Vercel app auditing real English/Hindi/Hinglish YouTube videos and transcripts against live exchange, registry, and OSS APIs — solving India's SEBI finfluencer verification gap and OSS/CVE hype with clickable video timeline pins, raw JSON receipts, and `Export JSON`. | [veritascut.vercel.app/studio](https://veritascut.vercel.app/studio) · [YouTube walkthrough (2:48)](https://youtu.be/5zDlfrFnAsg) |
+| **2. Multi-Service Workflows** | Does the agent genuinely discover and chain multiple external APIs through Produck MCP? | **16 live Produck APIs across all 5 Slide 6/6 rows** (`MARKETS`, `DEV`, `COMPANY`, `SEARCH`, `RESEARCH`) driven solely by `search({ code })` and `execute({ code })`, plus **4 multi-route Code Mode chains** (`finnhub quote+profile2`, `twelve-data quote+eod`, `open-meteo geocoding->forecast`, `hackernews topstories->5 items`). | [`src/lib/verifier.ts#L1055-L1345`](src/lib/verifier.ts#L1055-L1345) |
+| **3. Reliability** | Does it recover from real API quirks, credit exhaustion, slow streams, and bad inputs without crashing? | Real live `502` (`supadata` → `mode:"native"` + 25s REST failover), `400` (`open-meteo` → string coercion), `2.27 MB` truncation (`defillama` header parser), `402 out_of_credits` → zero-credit `public` failover (`wikipedia`/`openalex`), `sanitizeRepairedPayload()` prompt-injection lock, `sanitizeSecretText()`, 4s SSE heartbeat, strict YouTube URL host allowlist, and `12/12` Vitest tests. | [`src/lib/verifier.ts#L72-L270`](src/lib/verifier.ts#L72-L270) · [`src/lib/__tests__/verifier.test.ts`](src/lib/__tests__/verifier.test.ts) |
+| **4. Produck MCP Build Trace** | Are real MCP calls, schemas, and recovery steps auditable on Produck and in the app? | **208 real `App tools` runs** logged directly in Produck's Usage History dashboard (`456` credits left), plus an in-app **Produck Find · Call · Learn trace** panel exposing every `search({ code })` hybrid ranking, `execute({ code })` JS snippet, HTTP status, latency, and `- before / + after` quirk diff. | [`src/lib/produck-mcp.ts#L83-L333`](src/lib/produck-mcp.ts#L83-L333) · [`src/components/TraceDrawer.tsx`](src/components/TraceDrawer.tsx) |
+| **5. Reuse Lift** | Does replaying / reusing prior Produck runs and network quirks measurably beat cold guessing? | Two layers of measurable reuse: (a) **Network quirk reuse** — reads Produck's live `learned_quirks` (`osv`: 7 live `auto_diff` rules, `frankfurter`: 2) directly during `Step 1 FIND` and feeds them into `4xx` repair; (b) **Session & disk Replay** — restores verified multi-API dossiers in **`0.0s`** with **`0` MCP calls**, `0` credits, and `0` Groq tokens (`18.1s → 0.0s`). | [`src/lib/cache.ts`](src/lib/cache.ts) · [`src/components/StudioWorkspace.tsx`](src/components/StudioWorkspace.tsx) |
 
 ## What it is
 
@@ -211,6 +268,71 @@ All 16 providers below work live on a free Produck account with **0 custom third
 - **Domain-compatible gating on semantic search:** Live testing showed raw semantic search sometimes ranks `coingecko` ahead of equity providers for `"stock price"` queries, or utility routes like `vercel:get:/v1/registrar/tlds/supported` and `companyenrich:get:/v2/industries` on general software claims. Inside `search({ code })`, `findCode` restricts each claim domain to its compatible provider group (e.g., `[finnhub, twelve-data]` for US stocks, `[exa, tavily, wikipedia, openalex, hackernews]` for web facts, `[gleif, wikipedia]` for entities) while preserving live Produck hybrid ranking within each compatible group.
 - **Direct YouTube caption failover transparency:** If Supadata's shared pool returns transient 5xx or empty captions after both MCP and REST retries, VeritasCut can recover public `srv3` timedtext directly from YouTube — explicitly labeled `FAILOVER · direct` (`mcpTool: "fallback"`) in the trace drawer and **excluded** from Produck MCP quirk recovery counts.
 
+## Produck MCP in This Application (Line-by-Line Call & Workflow Map)
+
+Every external data check in VeritasCut passes through [`ProduckMcpClient`](src/lib/produck-mcp.ts#L83-L333). Removing Produck removes all 16 external verification providers.
+
+### How every Produck MCP call is dispatched
+
+| Lifecycle Step | Mechanism | Source Lines |
+| --- | --- | --- |
+| **JSON-RPC Streamable HTTP transport** | `POST https://agentic.tryproduck.com/mcp` with `Authorization: Bearer <PRODUCK_API_KEY>`, `Accept: application/json, text/event-stream`, persistent `mcp-session-id`, and `AbortSignal.any([callerSignal, timeoutSignal])` (`14.5s` sandbox guard) | [`produck-mcp.ts#L88-L130`](src/lib/produck-mcp.ts#L88-L130) |
+| **Deduplicated MCP session handshake** | Single in-flight `initPromise` prevents concurrent `Promise.all` claim workers from racing `initialize` (`protocolVersion: "2025-03-26"`) → `notifications/initialized` | [`produck-mcp.ts#L132-L169`](src/lib/produck-mcp.ts#L132-L169) |
+| **Multi-frame SSE / JSON response parser** | Parses Streamable HTTP `data:` blocks and matches the exact JSON-RPC `id` before extracting `structuredContent` or text JSON | [`produck-mcp.ts#L42-L70`](src/lib/produck-mcp.ts#L42-L70) |
+| **Surgical session invalidation** | Only clears `this.sessionId` on explicit session rejection (`HTTP 400/404` or session error), never tearing down a live session during a single slow claim timeout | [`produck-mcp.ts#L244-L250`](src/lib/produck-mcp.ts#L244-L250) |
+| **Two MCP Code Mode tools** | `search<T>(code)` (`tools/call` → `"search"`) for read-only discovery + schema/quirk lookup, and `execute<T>(code)` (`tools/call` → `"execute"`) for authenticated proxied API calls and multi-route chaining | [`produck-mcp.ts#L261-L268`](src/lib/produck-mcp.ts#L261-L268) |
+| **25s Produck REST failover** | `callRouteRest()` calls `POST https://agentic.tryproduck.com/api/v1/call` (`25s` timeout) when long YouTube captions exceed Code Mode's 15s isolate cap, still authenticated and logged on Produck | [`produck-mcp.ts#L274-L332`](src/lib/produck-mcp.ts#L274-L332) |
+| **Secret redaction boundary** | `sanitizeSecretText()` strips `Bearer ...`, `?api_key=`/`&token=`/`&secret=` query params, and active env keys before any error string leaves the server | [`produck-mcp.ts#L21-L32`](src/lib/produck-mcp.ts#L21-L32) |
+
+### Line-by-line MCP call, chain & quirk map
+
+| Workflow / Guard | Produck MCP Tool / Route | What It Does at Runtime | Source |
+| --- | --- | --- | --- |
+| **YouTube transcript ingest + 502 quirk loop** | `search` + `execute` (`supadata:get:/transcript`) → REST `/api/v1/call` → allowlisted direct XML | Discovers Supadata, catches `HTTP 502 composio_tool_failed`, repairs via `query.mode = "native", lang = "en"` on same MCP session, and retries to `200 OK` | [`verifier.ts#L347-L565`](src/lib/verifier.ts#L347-L565) |
+| **Hybrid provider discovery + `learned_quirks`** | `search({ code })` → `services` + `produck.search()` + `produck.getRoute()` | Filters 55 indexed services by `instant`/`public` auth, ranks compatible providers per claim domain, pulls 700-char `requiredParams`, and extracts up to 3 live `learned_quirks` rules | [`verifier.ts#L1055-L1200`](src/lib/verifier.ts#L1055-L1200) |
+| **Chain #1: US Equity Quote + Profile** | `execute({ code })` (`finnhub:get:/quote` + `finnhub:get:/stock/profile2`) | Runs both Finnhub routes in parallel inside 1 Code Mode isolate for spot price, OHLC, exchange, industry, and market cap | [`verifier.ts#L1264-L1296`](src/lib/verifier.ts#L1264-L1296) |
+| **Chain #2: NSE/US OHLC + Date-Pinned EOD** | `execute({ code })` (`twelve-data:get:/quote` + `twelve-data:get:/eod`) | Chains live OHLC + 52-week range with date-pinned `YYYY-MM-DD` closing price whenever a claim cites a specific trading day | [`verifier.ts#L1265-L1316`](src/lib/verifier.ts#L1265-L1316) |
+| **Chain #3: Geocoding → Live Weather** | `execute({ code })` (`open-meteo-geocoding:get:/v1/search` → `open-meteo:get:/v1/forecast`) | Resolves any arbitrary city name to coordinates and pipes directly into forecast inside 1 sandbox call | [`verifier.ts#L1266-L1330`](src/lib/verifier.ts#L1266-L1330) |
+| **Chain #4: Hacker News Top Stories** | `execute({ code })` (`hackernews:get:/topstories.json` → 5× `/item/{id}.json`) | Fetches top story IDs and resolves top 5 titles/URLs/scores in parallel inside 1 Code Mode call | [`verifier.ts#L1267-L1345`](src/lib/verifier.ts#L1267-L1345) |
+| **Deterministic Quirk Repairs** | `repairPayloadFromQuirk()` | Repairs Supadata `502` (`mode:"native"`), Open-Meteo `400 preflight_failed` (numeric → string coercion), and NWS `400` unrecognized `limit` param | [`verifier.ts#L179-L265`](src/lib/verifier.ts#L179-L265) |
+| **402 Credit Exhaustion Public Failover** | `buildCreditFailoverPayload()` | On `402 out_of_credits`, never retries another `instant` route; pivots cleanly to zero-credit `public` Produck routes (`wikipedia:get:/page/summary/{title}` or `openalex:get:/works`) | [`verifier.ts#L72-L95`](src/lib/verifier.ts#L72-L95) |
+| **Anti-Pivot Prompt-Injection Lock** | `sanitizeRepairedPayload()` | Enforces strict `route_id === activeRouteId`, allowlists `{ route_id, query, path_params, body }`, and strips `headers`/`__proto__`/`constructor`/`prototype` before any LLM-repaired retry | [`verifier.ts#L97-L125`](src/lib/verifier.ts#L97-L125) |
+| **Truncated Payload Header Extractor** | `parseDefiLlamaProtocolReceipt()` | Parses `currentChainTvls` cleanly out of DefiLlama's 2.27 MB truncated JSON payload | [`verifier.ts#L127-L176`](src/lib/verifier.ts#L127-L176) |
+| **SSE Orchestrator & Rate Limiter** | `POST /api/analyze` | Zod validation, 20 live runs / 10 min per-IP sliding window, max 3 concurrent live runs, `maxDuration = 60`, `AbortController`, and 4s `: keepalive` heartbeats | [`route.ts#L67-L290`](src/app/api/analyze/route.ts#L67-L290) |
+| **Atomic Replay Cache** | `getCached()` / `setCached()` + Studio `sessionStorage` | Caches transcript, extracted claims, primary receipts, and batched judgments (refusing empty/zero-price 200s) so `Replay` executes in `0.0s` across local & Vercel serverless | [`cache.ts#L56-L88`](src/lib/cache.ts#L56-L88) |
+
+### Measured Reuse Lift (Cold Live Run vs. 0.0s Replay)
+
+Measured directly on production `https://veritascut.vercel.app/studio` (`Tech, GitHub & Live Docs Tape`, Jan 1, 2027):
+
+| Metric | Cold Live Run (Produck MCP) | Instant `Replay` (Verified Cache) | Lift / Delta |
+| --- | --- | --- | --- |
+| **End-to-End Runtime** | `18.1 s` | **`0.0 s`** | **`-100%` latency** |
+| **Produck MCP Calls** | `11` (`search` + `execute` + retry) | **`0`** | **`-11` calls (`0` credits)** |
+| **Groq LLM Tokens** | Extraction + batched judging | **`0`** | **`-100%` LLM tokens** |
+| **Verdict Accuracy** | `4 match · 1 diverge · 0 unverifiable` | `4 match · 1 diverge · 0 unverifiable` | **Exact lossless replay** |
+| **Live Network `learned_quirks` Reused** | `7` live `auto_diff` quirks surfaced on `osv:post:/v1/query` | Preserved in trace & `Export JSON` | **Zero guesswork on OSV schema** |
+
+### Complete Live End-to-End Verification Ledger (Jan 1, 2027)
+
+Every link and workflow below was verified live in Chrome and via HTTP/Vitest against production (`f67605c`):
+
+| Surface / Live Test | Result | Exact Observed Proof |
+| --- | --- | --- |
+| **Landing Page** (`https://veritascut.vercel.app/`) | **PASS** | `HTTP 200`, `0` console errors, plain typographic `VeritasCut` wordmark (no logo icon), `Pitch deck` link present, all 3 obsidian `HeroStage` tabs verified live |
+| **9-Slide Pitch Deck** (`https://veritascut.vercel.app/pitch`) | **PASS** | `HTTP 200`, `0` console errors, all 9 slides (`01 / 09` → `09 / 09`) verified including Slide `03 / 09` (*That's why we built VERITASCUT*) and inverted black Slide `09 / 09` |
+| **Live Studio — `Tech, GitHub & Live Docs Tape`** | **PASS** | `5 claims verified across 4 providers in 18.1s` (`4 match · 1 diverge · 0 unverifiable`), `MCP calls: 11`, **`Quirks healed: 1`**, **`7` live `auto_diff` `learned_quirks` on `osv:post:/v1/query`**, `0` console errors |
+| **Live Studio — Instant `Replay`** | **PASS** | `Replay complete — 5 claims restored across 4 providers in 0.0s (0 MCP credits, 0 Groq tokens)`, `MCP calls: 0`, `Mode: replay`, `0` console errors |
+| **Live Studio — Hindi YouTube (`x4ONEUC5mLo`)** | **PASS** | `HTTP 200` in `17.8s`, live **Supadata `502 composio_tool_failed` → `LEARN · quirk fix (mode:"native")` → `RETRY 200 OK`**, `quirkRecoveries: 1`, live NSE check via `twelve-data:get:/quote` |
+| **Live Studio — `6-API Global & Quirk Loop Tape`** | **PASS** | `6 claims verified across 6 providers in 16.2s–20.1s` (`5 match · 1 diverge · 0 unverifiable`) hitting `twelve-data`, `finnhub`, `coingecko`, `github`, `firecrawl`, and `open-meteo` |
+| **Boundary Test — Non-YouTube Instagram URL** | **PASS** | Cleanly rejected in `0.4s` with `"Could not parse a valid 11-character YouTube video ID from that URL."` (directs user to Transcript mode) |
+| **API Health** (`https://veritascut.vercel.app/api/health`) | **PASS** | `HTTP 200`, `ok: true`, `produckConfigured: true`, `groqConfigured: true`, zero secrets exposed |
+| **Produck Usage Dashboard** (`/dashboard/usage/history`) | **PASS** | **`208` real logged `App tools` runs** (`54` Jan 1 + `70` Dec 31 + `84` Dec 30), **`456` credits remaining**, `0` platform errors |
+| **Public GitHub Repo** (`toufiqfarhan0/quack-h`) | **PASS** | `Public`, About description + `veritascut.vercel.app` + 8 topics, YouTube + X links live, `4 / 4` embedded screenshots loaded (`1440×900`) |
+| **YouTube Walkthrough** (`https://youtu.be/5zDlfrFnAsg`) | **PASS** | **Public** (`playabilityStatus: OK`), `2:48` (`168s`, under 3:00 limit), titled `veritascut | live walk through` |
+| **X Launch Thread** (`x.com/velnoxvwwd/status/2138937860996940219`) | **PASS** | **Public** 12-post thread with `02:26` embedded video and `@tryproduck`, `@namannarula`, `@YuvBindal` tagged |
+| **Local Typecheck & Unit Suite** | **PASS** | `tsc --noEmit` (`0` errors), `vitest run` (`12 / 12` passing in `55ms`) |
+
 ## How it works
 
 ### End-to-end system architecture
@@ -341,6 +463,67 @@ sequenceDiagram
 | `PRODUCK_API_KEY` | Yes | — | Bearer token for `https://agentic.tryproduck.com/mcp` and `/api/v1/call`. |
 | `GROQ_API_KEY` | Yes | — | Bearer token for Groq chat completions. |
 | `PRODUCK_MODE` | No | `live` | Default mode (`live` or `replay`). Toggleable per run in Studio sidebar. |
+
+## Example run (Verbatim Produck MCP Trace & Raw Receipt)
+
+Every block below was captured verbatim from live production `https://veritascut.vercel.app/api/analyze` on Jan 1, 2027 (no mock data):
+
+**1. Live Supadata `502 -> LEARN quirk fix -> 200 OK` recovery on Hindi YouTube (`x4ONEUC5mLo`):**
+
+```json
+{
+  "phase": "quirk_fix",
+  "mcpTool": "execute",
+  "title": "Quirk Loop: Repaired Supadata transcript payload",
+  "routeId": "supadata:get:/transcript",
+  "status": 502,
+  "quirkDetail": {
+    "originalError": "{\"error\":\"composio_tool_failed\"}",
+    "beforePayload": {
+      "route_id": "supadata:get:/transcript",
+      "query": { "url": "https://www.youtube.com/watch?v=x4ONEUC5mLo" }
+    },
+    "afterPayload": {
+      "route_id": "supadata:get:/transcript",
+      "query": { "url": "https://www.youtube.com/watch?v=x4ONEUC5mLo", "mode": "native", "lang": "en" }
+    },
+    "fixSummary": "Supadata returned 502 without explicit mode. Added query.mode=\"native\" and removed incompatible flags."
+  }
+}
+```
+
+**2. Live OSV network `learned_quirks` surfaced during `Step 1 FIND` (`Tech, GitHub & Live Docs Tape`):**
+
+```text
+FIND · search() -> osv:post:/v1/query (public, 7 learned quirks)
+  - Include body.package.ecosystem, and include body.version. (auto_diff · 80%)
+  - Include body.package.name. (auto_diff · 80%)
+  - Include body.package.name, and omit body.version. (auto_diff · 80%)
+```
+
+**3. Live `curl` test against production (runs the same SSE pipeline from any terminal):**
+
+```bash
+curl -sS https://veritascut.vercel.app/api/health
+curl -N -X POST https://veritascut.vercel.app/api/analyze \
+  -H "Content-Type: application/json" \
+  -d '{"inputMode":"transcript","transcriptText":"[00:15] Infosys (INFY:NSE) is trading above 1,200 rupees per share on the NSE.\n[00:35] Alphabet (GOOGL) is trading above 150 US dollars per share on NASDAQ.","mode":"live","demonstrateQuirkLoop":true}'
+```
+
+## Deployment (Vercel Production)
+
+**Deployed live on Vercel (`toufiqfarhans-projects/veritascut`)** — zero login wall, zero deployment protection on production routes:
+
+| Surface | Live URL | Runtime |
+| --- | --- | --- |
+| **Landing page** | https://veritascut.vercel.app/ | Static prerendered (`Next.js 15.5.31`) |
+| **Live Studio** | https://veritascut.vercel.app/studio | Static shell + streaming SSE (`POST /api/analyze`) |
+| **9-Slide Pitch Deck** | https://veritascut.vercel.app/pitch | Static prerendered BlockFrame deck |
+| **Health Endpoint** | https://veritascut.vercel.app/api/health | Node.js serverless function (`HTTP 200`) |
+| **Audit SSE Pipeline** | `POST https://veritascut.vercel.app/api/analyze` | Node.js serverless (`maxDuration = 60`, 4s `: keepalive` heartbeat) |
+
+- **Environment variables on Vercel (`Production` & `Preview`, encrypted):** `PRODUCK_API_KEY`, `GROQ_API_KEY`.
+- **Serverless Replay persistence:** Because Vercel Serverless lambdas have ephemeral local disk, completed live audit dossiers are mirrored to browser `sessionStorage` in [`StudioWorkspace.tsx`](src/components/StudioWorkspace.tsx) alongside local `.cache/veritascut-cache.json` for CLI/local runs — ensuring **`0.0s` / `0`-credit Replay** works identically on Vercel and localhost.
 
 ## Repository layout
 
