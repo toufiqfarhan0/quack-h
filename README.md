@@ -4,7 +4,30 @@ A 15-minute market, crypto, or tech video can drop six confident numbers — an 
 
 That is why we built **VeritasCut**: paste any YouTube URL (English, Hindi, or Hinglish) or timestamped transcript, and get a receipt-first forensic timeline backed by **16 live primary APIs across all 5 Slide 6/6 categories** — plus a downloadable JSON proof dossier. **[Produck MCP](https://agentic.tryproduck.com/quickstart)** is the live runtime API router inside VeritasCut — giving our agent two tools (`search({ code })` and `execute({ code })`) across 55 indexed services instead of sixteen brittle wrappers.
 
-Landing page: `/` · Live Studio: `/studio` · API Health: `/api/health`. Clone this repo and follow [Quick start](#quick-start) to run the exact same stack locally.
+Live app: [veritascut.vercel.app](https://veritascut.vercel.app) · Live Studio: [/studio](https://veritascut.vercel.app/studio) · 8-Slide Pitch Deck: [/pitch](https://veritascut.vercel.app/pitch) · API Health: [/api/health](https://veritascut.vercel.app/api/health) · GitHub: [toufiqfarhan0/quack-h](https://github.com/toufiqfarhan0/quack-h). Clone this repo and follow [Quick start](#quick-start) to run the exact same stack locally.
+
+## Screenshots (Captured Live on Production Vercel)
+
+| Editorial Landing (`/`) | 8-Slide BlockFrame Pitch (`/pitch`) |
+| --- | --- |
+| ![VeritasCut Landing Page](docs/screenshots/landing.png) | ![VeritasCut BlockFrame Pitch Deck](docs/screenshots/pitch.png) |
+
+| Live 6-API Studio Receipts (`/studio`) | Live Hindi YouTube + Supadata `502 -> fix -> 200` Quirk Diff |
+| --- | --- |
+| ![VeritasCut Live 6-API Receipts](docs/screenshots/studio-receipts.png) | ![VeritasCut Live Quirk Loop Diff](docs/screenshots/quirk-trace.png) |
+
+## Important links
+
+| | |
+| --- | --- |
+| **Live web app** | https://veritascut.vercel.app |
+| **Live Studio** | https://veritascut.vercel.app/studio |
+| **8-slide visual pitch (BlockFrame)** | https://veritascut.vercel.app/pitch |
+| **Live API readiness check** | https://veritascut.vercel.app/api/health |
+| **Public GitHub repository** | https://github.com/toufiqfarhan0/quack-h |
+| **Under-3-minute demo script** | [`docs/DEMO.md`](docs/DEMO.md) |
+| **Technical specification** | [`docs/SPEC.md`](docs/SPEC.md) |
+| **Quackathon submission packet** | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
 
 ## Table of contents
 
@@ -299,7 +322,8 @@ sequenceDiagram
 ## Studio UI
 
 - **Landing page (`/`):** Pure typographic wordmark (no logo), italic cobalt `Instrument Serif` contrast, subtle architectural dot-grid ground, interactive 3-tab obsidian HeroStage, proof metrics strip, SEBI real-world context, 16-provider live API ledger, and obsidian Quirk-Loop band.
-- **Broadcast Split Desk (`/studio`):** Clean centered **Audit Composer** on cold visit (nothing pre-loaded), quiet top utility bar (`New audit`, `Edit source`, `Replay`, `Export JSON`), collapsible left sidebar (**10 categorized live tapes** across 3 categories, Live vs. Replay toggle, Demonstrate Quirk Loop toggle, live telemetry), animated Forensic Timeline Scrubber with scanning beam & sonar halos, and a locked desktop viewport with independent full-height inner scroll.
+- **Broadcast Split Desk (`/studio`):** Clean centered **Audit Composer** on cold visit (nothing pre-loaded), quiet top utility bar (`New audit`, `Edit source`, `Replay`, `Export JSON`), collapsible left sidebar (**13 categorized live tapes** across 3 categories, Live vs. Replay toggle, Demonstrate Quirk Loop toggle, live telemetry), animated Forensic Timeline Scrubber with scanning beam & sonar halos, and a locked desktop viewport with independent full-height inner scroll.
+- **8-Slide BlockFrame Pitch Deck (`/pitch`):** Interactive full-viewport neo-brutalist presentation (`←` / `→` / `Space` / touch swipe) covering the real SEBI finfluencer problem, Find-Call-Learn runtime architecture, live 16-API coverage, real Hindi YouTube proof, and live quirk-loop diff.
 
 ## HTTP API
 
@@ -319,9 +343,15 @@ sequenceDiagram
 ## Repository layout
 
 ```text
+docs/
+  DEMO.md                      # Under-3-minute spoken demo script & recording sheet
+  SPEC.md                      # Technical specification, boundaries, chains & security guardrails
+  SUBMISSION.md                # Copy-paste Quackathon submission packet
+  screenshots/                 # Live production screenshots from veritascut.vercel.app
 src/
   app/
     page.tsx                   # Editorial landing page (/)
+    pitch/page.tsx             # Interactive 8-slide BlockFrame pitch deck (/pitch)
     studio/page.tsx            # VeritasCut Studio (/studio)
     icon.svg                   # Minimal typographic favicon
     api/analyze/route.ts       # Streaming SSE Find-Call-Learn endpoint + rate limiter + 4s heartbeat
