@@ -243,6 +243,9 @@ export default function LandingPage() {
               <a href="#quirk-loop" className="editorial-link hover:text-[var(--ink)]">
                 Quirk loop
               </a>
+              <Link href="/pitch" className="editorial-link font-medium text-[var(--cobalt)]">
+                Pitch deck
+              </Link>
             </nav>
 
             <Link
